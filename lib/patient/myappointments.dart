@@ -10,11 +10,6 @@ class myappointments extends StatefulWidget {
 class _myappointmentsState extends State<myappointments> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: Center(
-        child: Text("my appointments"),
-      ),
-    );
+    return const Placeholder();
   }
 }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:herhealth/patient/Doctor.dart';
+import 'package:herhealth/patient/doctor.dart';
 import 'package:herhealth/colors.dart';
-import 'Home.dart';
-import 'Appointments.dart';
-import 'Profile.dart';
+import 'package:herhealth/patient/appointments.dart';
+import 'package:herhealth/patient/doctor.dart';
+import 'package:herhealth/patient/home.dart';
+import 'package:herhealth/patient/profile.dart';
+
 
 class homepage extends StatefulWidget {
   const homepage({super.key});
@@ -16,10 +18,10 @@ class _homepageState extends State<homepage> {
   int selectedIndex = 0;
 
   final List<Widget> pages = const [
-    Home(),
-    Doctor(),
-    Appointments(),
-    Profile(),
+    home(),
+    doctor(),
+    appointments(),
+    profile(),
   ];
 
   @override

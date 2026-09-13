@@ -36,8 +36,6 @@ class _splashscreenState extends State<splashscreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-
-              // Doctor Icon
               Container(
                 height: 95,
                 width: 95,

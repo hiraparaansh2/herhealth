@@ -33,7 +33,6 @@ class _docsplashscreenState extends State<docsplashscreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-
               Container(
                 height: 95,
                 width: 95,
@@ -45,7 +44,6 @@ class _docsplashscreenState extends State<docsplashscreen> {
                     width: 2,
                   ),
                 ),
-
                 child: Center(
                   child: Icon(
                     Icons.local_hospital,
@@ -56,8 +54,6 @@ class _docsplashscreenState extends State<docsplashscreen> {
               ),
 
               const SizedBox(height: 28),
-
-              // App Name
               Text(
                 "DocHealth",
                 style: TextStyle(
@@ -70,7 +66,6 @@ class _docsplashscreenState extends State<docsplashscreen> {
 
               const SizedBox(height: 10),
 
-              // Tagline
               Text(
                 "Care • Consult • Connect",
                 style: TextStyle(
@@ -82,12 +77,9 @@ class _docsplashscreenState extends State<docsplashscreen> {
               ),
 
               const SizedBox(height: 55),
-
-              // Loading Indicators
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-
                   Container(
                     height: 4,
                     width: 25,
@@ -96,9 +88,7 @@ class _docsplashscreenState extends State<docsplashscreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-
                   const SizedBox(width: 12),
-
                   Container(
                     height: 5,
                     width: 5,
@@ -107,9 +97,7 @@ class _docsplashscreenState extends State<docsplashscreen> {
                       shape: BoxShape.circle,
                     ),
                   ),
-
                   const SizedBox(width: 12),
-
                   Container(
                     height: 5,
                     width: 5,
@@ -118,7 +106,6 @@ class _docsplashscreenState extends State<docsplashscreen> {
                       shape: BoxShape.circle,
                     ),
                   ),
-
                 ],
               ),
             ],

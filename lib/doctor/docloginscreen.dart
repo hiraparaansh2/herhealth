@@ -1,97 +1,137 @@
 import 'package:flutter/material.dart';
+import 'package:herhealth/colors.dart';
+import 'package:herhealth/doctor/dochome.dart';
+import 'package:herhealth/doctor/dochomepage.dart';
 import 'package:herhealth/doctor/docregisterscreen.dart';
+import 'package:herhealth/patient/homepage.dart';
+import 'package:herhealth/patient/registrationscreen.dart';
 
-class docloginscreen extends StatelessWidget {
+class docloginscreen extends StatefulWidget {
   const docloginscreen({super.key});
 
-  static const Color lightBlue = Color(0xFF03A9F4);
-  static const Color lightBlueDark = Color(0xFF0288D1);
+  @override
+  State<docloginscreen> createState() => docloginscreenState();
+}
+
+class docloginscreenState extends State<docloginscreen> {
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _isPasswordVisible = false;
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Center(
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+      backgroundColor: Colors.grey[50],
+      body: Center(
+
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                      icon: const Icon(Icons.arrow_back),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: colors.lightBlue100.withOpacity(0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.local_hospital,
+                        size: 60,
+                        color: colors.lightBlue,
+                      ),
                     ),
                   ),
-
-                  const SizedBox(height: 20),
-
-                  const Text(
-                    'Welcome Back!',
+                  const SizedBox(height: 24),
+                  Text(
+                    "DocHealth",
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: 28,
                       fontWeight: FontWeight.bold,
+                      color: colors.lightBlue,
+                      letterSpacing: 0.5,
                     ),
                   ),
-
-                  const SizedBox(height: 5),
-
-                  const Text(
-                    'Login to your account',
+                  const SizedBox(height: 8),
+                  Text(
+                    "Sign in to access your health portal",
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.black54,
+                      fontSize: 14,
+                      color: Colors.grey[600],
                     ),
                   ),
-
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 36),
 
                   TextField(
+                    controller: _usernameController,
+                    keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      hintText: 'Email / Phone',
-                      prefixIcon: const Icon(
-                        Icons.person_outline,
-                        color: lightBlue,
-                      ),
+                      hintText: "Username or Email",
+                      prefixIcon: Icon(Icons.person_outline, color: colors.lightBlue),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.all(16),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: lightBlue,
-                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: colors.pink400, width: 2),
                       ),
                     ),
                   ),
-
-                  const SizedBox(height: 14),
-
+                  const SizedBox(height: 16),
                   TextField(
-                    obscureText: true,
+                    controller: _passwordController,
+                    obscureText: !_isPasswordVisible,
                     decoration: InputDecoration(
-                      hintText: 'Password',
-                      prefixIcon: const Icon(
-                        Icons.lock_outline,
-                        color: lightBlue,
+                      hintText: "Password",
+                      prefixIcon: Icon(Icons.lock_outline, color: colors.lightBlue),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _isPasswordVisible
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: Colors.grey,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _isPasswordVisible = !_isPasswordVisible;
+                          });
+                        },
                       ),
-                      suffixIcon: const Icon(
-                        Icons.visibility_off_outlined,
-                        color: Colors.grey,
-                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.all(16),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: lightBlue,
-                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: colors.pink400, width: 2),
                       ),
                     ),
                   ),
@@ -100,132 +140,52 @@ class docloginscreen extends StatelessWidget {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () {},
-                      child: const Text(
-                        'Forgot Password?',
-                        style: TextStyle(
-                          color: lightBlueDark,
-                          fontSize: 12,
-                        ),
+                      child: Text(
+                        "Forgot Password?",
+                        style: TextStyle(color: colors.lightBlue, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
-
-                  const SizedBox(height: 5),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {},
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: lightBlue,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context)=>dochomepage()));
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.lightBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Text(
-                        'Login',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      elevation: 2,
+                    ),
+                    child: const Text(
+                      "login",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-
-                  const SizedBox(height: 25),
-
-                  Row(
-                    children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'or login with',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ),
-                      const Expanded(child: Divider()),
-                    ],
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {},
-                          icon: const Text(
-                            'G',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          label: const Text('Google'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.black87,
-                            minimumSize: const Size(0, 45),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(width: 12),
-
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {},
-                          icon: const Text(
-                            'f',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          label: const Text('Facebook'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.black87,
-                            minimumSize: const Size(0, 45),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 25),
-
+                  SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
-                        "Don't have an account? ",
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.black54,
-                        ),
+                      Text(
+                        "Don't have an account?",
+                        style: TextStyle(color: Colors.grey[700], fontSize: 14),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context)=>docregisterscreen()));
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context)=>docregistrationscreen()));
                         },
-                        child: const Text(
-                          'Register',
+                        child: Text(
+                          "Sign Up",
                           style: TextStyle(
-                            fontSize: 13,
+                            color: colors.lightBlue,
                             fontWeight: FontWeight.bold,
-                            color: lightBlueDark,
+                            fontSize: 14,
                           ),
                         ),
                       ),
@@ -240,3 +200,5 @@ class docloginscreen extends StatelessWidget {
     );
   }
 }
+
+
