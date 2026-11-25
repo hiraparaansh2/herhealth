@@ -10,6 +10,18 @@ class docpatients extends StatefulWidget {
 class _docpatientsState extends State<docpatients> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold();
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.lightBlue,
+        leading: Icon(Icons.person_pin_outlined),
+        automaticallyImplyLeading: false,
+        title: Text(
+          "patients",
+          style: TextStyle(
+            fontSize: 30
+          ),
+        ),
+      ),
+    );
   }
 }

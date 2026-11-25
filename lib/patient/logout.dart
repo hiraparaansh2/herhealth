@@ -1,9 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/loginscreen.dart';
+import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
 
 class logout extends StatelessWidget {
   const logout({super.key});
+
+  Future<void> _handleLogout(BuildContext context) async {
+    try {
+      // 1. Clear SharedPreferences session
+      await SharedPrefsHelper.clearSession();
+      
+      // 2. Sign out from Firebase Auth
+      await FirebaseAuth.instance.signOut();
+      
+      // 3. Navigate back to Login Screen
+      if (context.mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const loginscreen()),
+          (Route<dynamic> route) => false, // Remove all previous routes
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Logout failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +88,9 @@ class logout extends StatelessWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () {},
+                        onPressed: () {
+                          Navigator.pop(context); // Go back if user cancels
+                        },
                         child: const Text(
                           'Cancel',
                           style: TextStyle(
@@ -85,9 +113,7 @@ class logout extends StatelessWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () {
-                          Navigator.pushReplacement(context, MaterialPageRoute(builder: (contect)=>loginscreen()));
-                        },
+                        onPressed: () => _handleLogout(context), // Trigger the logout logic
                         child: const Text(
                           'Logout',
                           style: TextStyle(

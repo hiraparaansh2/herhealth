@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/doconbordingscreen.dart';
+import 'package:herhealth/doctor/dochomepage.dart';
+import 'package:herhealth/utils/shared_prefs_helper.dart';
 
 class docsplashscreen extends StatefulWidget {
   const docsplashscreen({super.key});
@@ -13,14 +15,29 @@ class _docsplashscreenState extends State<docsplashscreen> {
   @override
   void initState() {
     super.initState();
+    _checkLoginStatus();
+  }
 
-    Future.delayed(const Duration(seconds: 3), () {
+  Future<void> _checkLoginStatus() async {
+    await Future.delayed(const Duration(seconds: 3));
 
+    if (!mounted) return;
+
+    bool isLoggedIn = await SharedPrefsHelper.isLoggedIn();
+    
+    if (!mounted) return;
+    
+    if (isLoggedIn) {
       Navigator.pushReplacement(
-       context,
-         MaterialPageRoute(builder: (context) => const doconbordingscreen()),
-       );
-    });
+        context,
+        MaterialPageRoute(builder: (context) => const dochomepage()),
+      );
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const doconbordingscreen()),
+      );
+    }
   }
 
   @override
@@ -75,7 +92,6 @@ class _docsplashscreenState extends State<docsplashscreen> {
                   letterSpacing: 0.8,
                 ),
               ),
-
               const SizedBox(height: 55),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

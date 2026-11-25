@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:herhealth/colors.dart';
 class doctor extends StatefulWidget {
   const doctor({super.key});
 
@@ -9,6 +10,13 @@ class doctor extends StatefulWidget {
 class _doctorState extends State<doctor> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold();
+    return Scaffold(
+      appBar: AppBar(
+        leading: Icon(Icons.person),
+        backgroundColor: colors.pink400,
+        automaticallyImplyLeading: false,
+        title: Text("doctor",style: TextStyle(fontSize: 30),),
+      ),
+    );
   }
 }

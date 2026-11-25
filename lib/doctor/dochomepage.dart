@@ -5,17 +5,19 @@ import 'package:herhealth/doctor/dochome.dart';
 import 'package:herhealth/doctor/docpatients.dart';
 import 'package:herhealth/doctor/docprofile.dart';
 
+
+
 class dochomepage extends StatefulWidget {
   const dochomepage({super.key});
 
   @override
-  State<dochomepage> createState() => _dochomepageState();
+  State<dochomepage> createState() => dochomepagestate();
 }
 
-class _dochomepageState extends State<dochomepage> {
-  int selectedIndex = 0;
+class dochomepagestate extends State<dochomepage> {
+  int selectedindex = 0;
 
-  final List<Widget> pages = const [
+  final List<Widget> pages = [
     dochome(),
     docappointments(),
     docpatients(),
@@ -25,37 +27,36 @@ class _dochomepageState extends State<dochomepage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // IndexedStack preserves state across bottom tabs cleanly
       body: IndexedStack(
-        index: selectedIndex,
+        index: selectedindex,
         children: pages,
       ),
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedIndex,
-        selectedItemColor: colors.lightBlue,
+        currentIndex: selectedindex,
+        selectedItemColor: colors.lightBlue400,
         unselectedItemColor: Colors.grey,
         type: BottomNavigationBarType.fixed,
         onTap: (index) {
           setState(() {
-            selectedIndex = index;
+            selectedindex = index;
           });
         },
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home),
-            label: "Home",
+            label: 'Home',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.calendar_month),
-            label: "Appointments",
+            label: 'Appointment',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person_pin_outlined),
-            label: "Patient",
+            label: 'Patient',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person),
-            label: "Profile",
+            label: 'Profile',
           ),
         ],
       ),

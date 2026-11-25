@@ -5,9 +5,10 @@ import 'package:herhealth/doctor/doccontactus.dart';
 import 'package:herhealth/doctor/docfaq.dart';
 import 'package:herhealth/doctor/doclogout.dart';
 import 'package:herhealth/doctor/docpaymenthistory.dart';
-import 'package:herhealth/doctor/docprofilecontent.dart';
+import 'package:herhealth/doctor/docprofiledetails.dart';
 import 'package:herhealth/doctor/docrescheduleappointments.dart';
 import 'package:herhealth/doctor/docviewcomplains.dart';
+import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
 
 class docprofile extends StatefulWidget {
   const docprofile({super.key});
@@ -18,6 +19,26 @@ class docprofile extends StatefulWidget {
 
 class _docprofileState extends State<docprofile> {
   int selectedMenu = 1;
+  String _doctorName = 'Loading...';
+  String _doctorEmail = 'Loading...';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDoctorData();
+  }
+
+  Future<void> _loadDoctorData() async {
+    String? name = await SharedPrefsHelper.getFullName();
+    String? email = await SharedPrefsHelper.getEmail();
+    
+    if (mounted) {
+      setState(() {
+        _doctorName = name ?? 'Doctor Name';
+        _doctorEmail = email ?? 'doctor@gmail.com';
+      });
+    }
+  }
 
   final List<Map<String, dynamic>> menus = [
     {'title': 'Profile', 'icon': Icons.person, 'index': 1},
@@ -34,7 +55,7 @@ class _docprofileState extends State<docprofile> {
   Widget openScreen(int index) {
     switch (index) {
       case 1:
-        return const docprofilecontent();
+        return const docprofiledetails();
 
       case 2:
         return const docappointmenthistory();
@@ -61,21 +82,20 @@ class _docprofileState extends State<docprofile> {
         return const doclogout();
 
       default:
-        return const docprofilecontent();
+        return const docprofiledetails();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(menus[selectedMenu - 1]['title'])),
-
+      appBar: AppBar(title: Text(menus[selectedMenu - 1]['title'],style: TextStyle(fontSize: 20,color: Colors.lightBlue,fontWeight: FontWeight.bold),)),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
-              decoration: const BoxDecoration(color: Colors.blue),
+              decoration: const BoxDecoration(color: Colors.lightBlue),
               padding: const EdgeInsets.all(20),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -90,21 +110,25 @@ class _docprofileState extends State<docprofile> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
-                          'Doctor Name',
-                          style: TextStyle(
+                          _doctorName,
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
 
-                        SizedBox(height: 8),
+                        const SizedBox(height: 8),
 
                         Text(
-                          'doctor@gmail.com',
-                          style: TextStyle(fontSize: 14, color: Colors.white),
+                          _doctorEmail,
+                          style: const TextStyle(fontSize: 14, color: Colors.white),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),

@@ -7,9 +7,11 @@ import 'package:herhealth/patient/faq.dart';
 import 'package:herhealth/patient/home.dart';
 import 'package:herhealth/patient/logout.dart';
 import 'package:herhealth/patient/myappointments.dart';
+import 'package:herhealth/patient/patientprofiledetails.dart';
 import 'package:herhealth/patient/paymenthistory.dart';
 import 'package:herhealth/patient/prescriptions.dart';
 import 'package:herhealth/patient/raisecomplain.dart';
+import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
 
 class profile extends StatefulWidget {
   const profile({super.key});
@@ -20,12 +22,32 @@ class profile extends StatefulWidget {
 
 class _profileState extends State<profile> {
   int selectedMenu = 1;
+  String _patientName = 'Loading...';
+  String _patientEmail = 'Loading...';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPatientData();
+  }
+
+  Future<void> _loadPatientData() async {
+    String? name = await SharedPrefsHelper.getFullName();
+    String? email = await SharedPrefsHelper.getEmail();
+    
+    if (mounted) {
+      setState(() {
+        _patientName = name ?? 'Patient Name';
+        _patientEmail = email ?? 'patient@gmail.com';
+      });
+    }
+  }
 
   final List<Map<String, dynamic>> menus = [
-    {'title': 'Home', 'icon': Icons.home, 'index': 1},
+    {'title': 'Profile', 'icon': Icons.person, 'index': 1},
     {'title': 'My Appointments', 'icon': Icons.calendar_month, 'index': 2},
     {'title': 'Payment History', 'icon': Icons.payment_outlined, 'index': 3},
-    {'title': 'Prescriptions', 'icon': Icons.receipt_long, 'index': 4,},
+    {'title': 'Prescriptions', 'icon': Icons.receipt_long, 'index': 4},
     {'title': 'Chat With Doctor', 'icon': Icons.chat, 'index': 5},
     {'title': 'Raise complain', 'icon': Icons.report_problem, 'index': 6},
     {'title': 'Contact Us', 'icon': Icons.contact_mail, 'index': 7},
@@ -36,8 +58,9 @@ class _profileState extends State<profile> {
 
   Widget openScreen(int index) {
     switch (index) {
+
       case 1:
-        return const home();
+         return const profiledetails();
 
       case 2:
         return const myappointments();
@@ -61,7 +84,7 @@ class _profileState extends State<profile> {
          return const aboutus();
 
       case 9:
-        return const faq();
+        return faq();
 
       case 10:
         return const logout();
@@ -74,8 +97,7 @@ class _profileState extends State<profile> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(menus[selectedMenu - 1]['title'])),
-
+      appBar: AppBar(title: Text(menus[selectedMenu - 1]['title'],style: TextStyle(color: Colors.pinkAccent,fontWeight: FontWeight.bold),),),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -96,21 +118,23 @@ class _profileState extends State<profile> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
-                          'Patient Name',
-                          style: TextStyle(
+                          _patientName,
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-
-                        SizedBox(height: 8),
-
+                        const SizedBox(height: 8),
                         Text(
-                          'ansh@gmail.com',
-                          style: TextStyle(fontSize: 14, color: Colors.white),
+                          _patientEmail,
+                          style: const TextStyle(fontSize: 14, color: Colors.white),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),

@@ -1,9 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docloginscreen.dart';
+import 'package:herhealth/utils/shared_prefs_helper.dart';
 
 class doclogout extends StatelessWidget {
   const doclogout({super.key});
+
+  Future<void> _handleLogout(BuildContext context) async {
+    try {
+      await SharedPrefsHelper.clearSession();
+      await FirebaseAuth.instance.signOut();
+      
+      if (context.mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const docloginscreen()),
+          (Route<dynamic> route) => false,
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Logout failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +84,9 @@ class doclogout extends StatelessWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () {},
+                        onPressed: () {
+                          Navigator.pop(context);
+                        },
                         child: const Text(
                           'Cancel',
                           style: TextStyle(
@@ -85,9 +109,7 @@ class doclogout extends StatelessWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () {
-                          Navigator.pushReplacement(context, MaterialPageRoute(builder: (contect)=>docloginscreen()));
-                        },
+                        onPressed: () => _handleLogout(context),
                         child: const Text(
                           'Logout',
                           style: TextStyle(

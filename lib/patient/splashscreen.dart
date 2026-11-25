@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/onbordingscreen.dart';
+import 'package:herhealth/patient/homepage.dart';
+import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
 
 class splashscreen extends StatefulWidget {
   const splashscreen({super.key});
@@ -13,17 +15,31 @@ class _splashscreenState extends State<splashscreen> {
   @override
   void initState() {
     super.initState();
+    _checkLoginStatus();
+  }
 
-    Future.delayed(const Duration(seconds: 3), () {
-      if (!mounted) return;
+  Future<void> _checkLoginStatus() async {
+    // Adding the delay
+    await Future.delayed(const Duration(seconds: 3));
+    
+    if (!mounted) return;
 
+    // Checking SharedPreferences through helper
+    bool isLoggedIn = await SharedPrefsHelper.isLoggedIn();
+
+    if (isLoggedIn) {
+      // User is already logged in, navigate to Home Page
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (context) => onbordingscreen(),
-        ),
+        MaterialPageRoute(builder: (context) => const homepage()),
       );
-    });
+    } else {
+      // User is NOT logged in, navigate to Onboarding/Login
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const onbordingscreen()),
+      );
+    }
   }
 
   @override
