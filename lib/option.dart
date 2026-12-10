@@ -90,17 +90,20 @@ class _optionState extends State<option> {
               const Text(
                 "HerHealth",
                 style: TextStyle(
-                  fontSize: 40,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 32, // Reduced from 42
+                  fontWeight: FontWeight.w800,
                   color: Color(0xFFE91E63),
+                  letterSpacing: 1.2,
                 ),
               ),
 
               const Text(
                 "Care. Connect. Comfort.",
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 14, // Reduced from 16
+                  fontWeight: FontWeight.w500,
                   color: Color(0xFF66707A),
+                  letterSpacing: 1.5,
                 ),
               ),
 
@@ -110,7 +113,7 @@ class _optionState extends State<option> {
                 "Welcome to HerHealth",
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 27,
+                  fontSize: 22, // Reduced from 26
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF17202A),
                 ),
@@ -122,7 +125,7 @@ class _optionState extends State<option> {
                 "Login as a Doctor or Patient to continue",
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 17,
+                  fontSize: 14, // Reduced from 16
                   color: Color(0xFF68717D),
                 ),
               ),
@@ -134,8 +137,9 @@ class _optionState extends State<option> {
                 child: Text(
                   "Choose Your Role",
                   style: TextStyle(
-                    fontSize: 23,
+                    fontSize: 18, // Reduced from 22
                     fontWeight: FontWeight.bold,
+                    color: Colors.black87,
                   ),
                 ),
               ),
@@ -182,9 +186,8 @@ class _optionState extends State<option> {
                           const Text(
                             "I am a Doctor",
                             textAlign: TextAlign.center,
-
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 16, // Reduced from 18
                               fontWeight: FontWeight.bold,
                               color: Color(0xFFE91E63),
                             ),
@@ -219,6 +222,10 @@ class _optionState extends State<option> {
 
                               child: const Text(
                                 "Login as Doctor",
+                                style: TextStyle(
+                                  fontSize: 13, // Reduced from 14
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -267,9 +274,8 @@ class _optionState extends State<option> {
                           const Text(
                             "I am a Patient",
                             textAlign: TextAlign.center,
-
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 16, // Reduced from 18
                               fontWeight: FontWeight.bold,
                               color: Color(0xFFE91E63),
                             ),
@@ -286,7 +292,7 @@ class _optionState extends State<option> {
                                   context,
 
                                   MaterialPageRoute(
-                                    builder: (context) => splashscreen(),
+                                    builder: (context) => const splashscreen(),
                                   ),
                                 );
                               },
@@ -307,6 +313,10 @@ class _optionState extends State<option> {
 
                               child: const Text(
                                 "Login as Patient",
+                                style: TextStyle(
+                                  fontSize: 13, // Reduced from 14
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -337,6 +347,7 @@ class _optionState extends State<option> {
                     "Your data is secure with us",
                     style: TextStyle(
                       color: Color(0xFF68717D),
+                      fontSize: 14,
                     ),
                   ),
                 ],

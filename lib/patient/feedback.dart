@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:herhealth/utils/shared_prefs_helper.dart';
 import 'package:herhealth/colors.dart';
 
 class feedback extends StatefulWidget {
@@ -10,47 +12,92 @@ class feedback extends StatefulWidget {
 
 class feedbackState extends State<feedback> {
   double rating = 0;
-  final TextEditingController feedbackController =
-  TextEditingController();
+  final TextEditingController feedbackController = TextEditingController();
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref();
+  bool _isSubmitting = false;
 
-  void submitFeedback() {
+  Future<void> submitFeedback() async {
     if (rating == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a rating'),
-        ),
+        const SnackBar(content: Text('Please select a rating')),
       );
-    } else if (feedbackController.text.trim().isEmpty) {
+      return;
+    } 
+    
+    if (feedbackController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your feedback'),
-        ),
+        const SnackBar(content: Text('Please enter your feedback')),
       );
-    } else {
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      // Get user info from local session (SharedPreferences)
+      final String? uid = await SharedPrefsHelper.getUid();
+      final String? userName = await SharedPrefsHelper.getFullName();
+      final String? email = await SharedPrefsHelper.getEmail();
+
+      // Save to Firebase Realtime Database
+      final newFeedbackRef = _dbRef.child('feedbacks').push();
+      await newFeedbackRef.set({
+        'uid': uid ?? 'unknown_uid',
+        'userName': userName ?? 'Anonymous User',
+        'email': email ?? '',
+        'rating': rating,
+        'description': feedbackController.text.trim(),
+        'timestamp': ServerValue.timestamp,
+        'status': 'UNREAD', // Admin can mark it as read later
+      });
+
+      if (!mounted) return;
+      
       showDialog(
         context: context,
+        barrierDismissible: false,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Text('Thank You'),
-            content: const Text(
-              'Feedback submitted successfully',
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.green),
+                SizedBox(width: 10),
+                Text('Thank You!'),
+              ],
             ),
+            content: const Text('Your feedback has been submitted to the admin successfully.'),
             actions: [
               TextButton(
                 onPressed: () {
                   Navigator.pop(dialogContext);
-                  feedbackController.clear();
-
-                  setState(() {
-                    rating = 0;
-                  });
+                  if (mounted) {
+                    setState(() {
+                      rating = 0;
+                      feedbackController.clear();
+                    });
+                  }
                 },
-                child: const Text('OK'),
+                child: const Text('OK', style: TextStyle(color: colors.pink500, fontWeight: FontWeight.bold)),
               ),
             ],
           );
         },
       );
+    } catch (e) {
+      debugPrint('Error submitting feedback: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to submit feedback: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
@@ -145,15 +192,27 @@ class feedbackState extends State<feedback> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: submitFeedback,
+                onPressed: _isSubmitting ? null : submitFeedback,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.pink400,
-                  foregroundColor: Colors.black,
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text('Submit Feedback'),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                      )
+                    : const Text(
+                        'Submit Feedback',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
           ],

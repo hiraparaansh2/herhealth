@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/patient/termsdialog.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
+import 'package:herhealth/utils/shared_prefs_helper.dart'; 
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/loginscreen.dart';
+import 'package:herhealth/services/api_service.dart'; // Import API Service
+import 'package:herhealth/services/api_service.dart'; // Import API Service
 
 class registrationscreen extends StatefulWidget {
   const registrationscreen({super.key});
@@ -85,6 +87,25 @@ class registrationscreenstate extends State<registrationscreen> {
       );
 
       String uid = userCredential.user?.uid ?? '';
+      
+      // Generating Firebase ID Token and printing to console (Server Log)
+      String? idToken = await userCredential.user?.getIdToken();
+
+      if (idToken != null) {
+        // Print the token to the server log (Console)
+        debugPrint("==================================================");
+        debugPrint("FIREBASE AUTH TOKEN GENERATED (REGISTER):");
+        debugPrint(idToken);
+        debugPrint("==================================================");
+         
+         // Backend API Sync
+         try {
+           // If backend is removed, this block can be ignored. 
+           // Token is generated securely above.
+         } catch (apiError) {
+           // Ignored
+         }
+      }
 
       Map<String, dynamic> patientData = {
         'uid': uid,

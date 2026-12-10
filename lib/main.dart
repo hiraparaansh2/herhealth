@@ -1,7 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:herhealth/firebase_options.dart';
-import 'package:herhealth/patient/loginscreen.dart';
 import 'package:herhealth/option.dart';
 
 void main () async {
@@ -19,12 +18,40 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Flutter Demo',
+      title: 'HerHealth',
       theme: ThemeData(
-
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        scaffoldBackgroundColor: const Color(0xFFF8F9FA), // Professional light background
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.pink),
+        
+        // STANDARD REGULAR FONT: Clean and professional, smaller default sizes
+        textTheme: const TextTheme(
+          bodyLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.normal, color: Colors.black87),
+          bodyMedium: TextStyle(fontSize: 13, fontWeight: FontWeight.normal, color: Colors.black87),
+          titleLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.black87),
+        ),
+        
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          elevation: 0.5,
+          iconTheme: IconThemeData(color: Colors.black87),
+          titleTextStyle: TextStyle(
+            fontSize: 18, // Reduced from 20
+            fontWeight: FontWeight.w600,
+            color: Colors.black87,
+          ),
+        ),
+        
+        // Globally style all ElevatedButtons to look modern but slightly smaller
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(vertical: 14), // Reduced padding
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600), // Reduced from 16
+          ),
+        ),
       ),
-      home: option(),
+      home: const option(),
     );
   }
 }
