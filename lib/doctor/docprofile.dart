@@ -126,9 +126,9 @@ class _docprofileState extends State<docprofile> {
 
                         Text(
                           _doctorEmail,
-                          style: const TextStyle(fontSize: 14, color: Colors.white),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13, color: Colors.white), // Reduced font size to 13
+                          maxLines: 2, // Allowed to wrap to a second line
+                          overflow: TextOverflow.visible, // Removed ellipsis to show full email
                         ),
                       ],
                     ),

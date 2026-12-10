@@ -4,6 +4,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docloginscreen.dart';
 import 'package:herhealth/doctor/docterms.dart';
+import 'package:herhealth/services/api_service.dart'; // Import API Service
 
 class docregistrationscreen extends StatefulWidget {
   const docregistrationscreen({super.key});
@@ -66,8 +67,22 @@ class _docregistrationscreenState extends State<docregistrationscreen> {
       );
 
       String uid = userCredential.user!.uid;
+      String? idToken = await userCredential.user!.getIdToken();
 
-      // 4. Save data to Firebase Realtime Database
+      // 4. Save data to Custom Backend (MySQL via Spring Boot)
+      if (idToken != null) {
+        try {
+          await ApiService.postRequest('auth/firebase', {
+            'idToken': idToken,
+            'role': 'DOCTOR',
+            'name': _fullNameController.text.trim(),
+          });
+        } catch (apiError) {
+          debugPrint("Backend API Error: $apiError");
+        }
+      }
+
+      // 5. Save data to Firebase Realtime Database
       await _dbRef.child(uid).set({
         'fullName': _fullNameController.text.trim(),
         'email': _emailController.text.trim(),

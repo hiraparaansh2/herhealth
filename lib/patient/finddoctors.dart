@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
+import 'package:herhealth/services/api_service.dart';
 import 'package:herhealth/patient/bookappointment.dart';
 import 'package:herhealth/services/api_error.dart';
 import 'package:herhealth/services/category_api.dart';
@@ -20,6 +21,61 @@ class finddoctors extends StatefulWidget {
 }
 
 class _finddoctorsState extends State<finddoctors> {
+  final TextEditingController _searchController = TextEditingController();
+  List<dynamic> _categoriesList = [];
+  bool _isLoadingCategories = true;
+  String? _selectedCategory; // Holds the selected category ID
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchCategories();
+  }
+
+  Future<void> _fetchCategories() async {
+    setState(() {
+      _isLoadingCategories = true;
+    });
+
+    try {
+      // Calls GET http://10.0.2.2:9090/api/categories
+      final response = await ApiService.getRequest('categories');
+      
+      if (mounted) {
+        setState(() {
+          if (response != null && response['success'] == true && response['data'] != null) {
+            _categoriesList = response['data'] is List ? response['data'] : [];
+          } else {
+            _categoriesList = [];
+          }
+          _isLoadingCategories = false;
+        });
+      }
+    } catch (e) {
+      debugPrint("Error fetching categories: $e");
+      if (mounted) {
+        setState(() {
+          _categoriesList = [];
+          _isLoadingCategories = false;
+        });
+      }
+    }
+  }
+
+  void _onCategorySelected(String? categoryId) {
+    setState(() {
+      // Toggle off if clicking the already selected category
+      _selectedCategory = (_selectedCategory == categoryId) ? null : categoryId;
+    });
+    // You can call _fetchDoctors() here when you implement the doctor list again
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   // Replaced by the admin-managed list from the backend once it loads.
   List<String> _categories = const ['Gynecologist', 'Obstetrician', 'Endocrinologist', 'Fertility Specialist'];
 
@@ -62,6 +118,7 @@ class _finddoctorsState extends State<finddoctors> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
       backgroundColor: colors.background,
       appBar: AppBar(
         automaticallyImplyLeading: widget.showBack,

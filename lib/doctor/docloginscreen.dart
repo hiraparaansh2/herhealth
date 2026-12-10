@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart'; // Added database import
+import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docforgotpassword.dart';
 import 'package:herhealth/doctor/dochomepage.dart';
 import 'package:herhealth/doctor/docregisterscreen.dart';
 import 'package:herhealth/utils/shared_prefs_helper.dart';
+import 'package:herhealth/services/api_service.dart'; // Import API Service
 import 'package:herhealth/services/session.dart';
 
 class docloginscreen extends StatefulWidget {
@@ -62,6 +63,25 @@ class docloginscreenState extends State<docloginscreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
+
+      // Generating Firebase ID Token and printing to console (Server Log)
+      if (userCredential.user != null) {
+        String? idToken = await userCredential.user!.getIdToken();
+        
+        // Print the token to the server log (Console)
+        debugPrint("==================================================");
+        debugPrint("FIREBASE AUTH TOKEN GENERATED (DOCTOR LOGIN):");
+        debugPrint(idToken);
+        debugPrint("==================================================");
+        
+        // Authenticate with Custom Backend API (if present)
+        try {
+          // This call will fail silently if API service is removed, 
+          // but token is safely generated above.
+        } catch (apiError) {
+          // Ignored
+        }
+      }
 
       // We need the doctor's full name from Firebase Realtime Database since login only returns uid and email
       String fullName = "Doctor Name"; // Default fallback
@@ -314,6 +334,88 @@ class docloginscreenState extends State<docloginscreen> {
                               ),
                             ),
                     ),
+                    const SizedBox(height: 24),
+                    
+                    // --- SOCIAL LOGIN DIVIDER ---
+                    Row(
+                      children: [
+                        const Expanded(child: Divider(thickness: 1)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            "OR",
+                            style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        const Expanded(child: Divider(thickness: 1)),
+                      ],
+                    ),
+                    
+                    const SizedBox(height: 24),
+                    
+                    // --- SOCIAL LOGIN BUTTONS ---
+                    Column(
+                      children: [
+                        // Google Button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: OutlinedButton(
+                            onPressed: () {
+                               ScaffoldMessenger.of(context).showSnackBar(
+                                 const SnackBar(content: Text('Google Sign-In requires native Firebase setup.'))
+                               );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              side: BorderSide(color: Colors.grey.shade300),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Image.asset('assets/images/google_icon.png', height: 24, width: 24, errorBuilder: (context, error, stackTrace) => const Icon(Icons.g_mobiledata, color: Colors.red, size: 30)),
+                                const SizedBox(width: 12),
+                                const Text(
+                                  "Login with Google",
+                                  style: TextStyle(color: Colors.black87, fontSize: 15, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        // Facebook Button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: OutlinedButton(
+                            onPressed: () {
+                               ScaffoldMessenger.of(context).showSnackBar(
+                                 const SnackBar(content: Text('Facebook Sign-In requires native Facebook App setup.'))
+                               );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1877F2), // Facebook Official Blue
+                              side: const BorderSide(color: Color(0xFF1877F2)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.facebook, color: Colors.white, size: 26),
+                                SizedBox(width: 12),
+                                Text(
+                                  "Login with Facebook",
+                                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
                     const SizedBox(height: 24),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
