@@ -1,17 +1,18 @@
-# herhealth
+# HerHealth app (patients and doctors)
 
-A new Flutter project.
+Flutter app for Android, iOS and web. Login is Firebase email/password; all data comes from the HerHealth backend.
 
-## Getting Started
+```powershell
+# Development (backend must be running on http://localhost:8080)
+powershell -ExecutionPolicy Bypass -File .\run-frontend.ps1
 
-This project is a starting point for a Flutter application.
+# Production builds: always pass the real API address
+flutter build web --release --dart-define=API_BASE_URL=https://api.your-domain
+flutter build appbundle --release --dart-define=API_BASE_URL=https://api.your-domain
+```
 
-A few resources to get you started if this is your first Flutter project:
+- Checks: `flutter analyze` and `flutter test`
+- Realtime Database security rules: `database.rules.json` (deploy with `firebase deploy --only database`)
+- Admin accounts cannot use this app; they use the [admin panel](../admin/).
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Full guides: [HOW_TO_RUN.md](../HOW_TO_RUN.md), [DEPLOYMENT.md](../DEPLOYMENT.md)

@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Debug only: allow plain http:// to the local Spring Boot backend.
+         Release builds must use https://. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

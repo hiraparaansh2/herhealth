@@ -6,6 +6,7 @@ import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/forgotpassword.dart';
 import 'package:herhealth/patient/homepage.dart';
 import 'package:herhealth/patient/registrationscreen.dart';
+import 'package:herhealth/services/session.dart';
 import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
 
 class loginscreen extends StatefulWidget {
@@ -32,9 +33,6 @@ class loginscreenState extends State<loginscreen> {
 
   bool isPasswordVisible = false;
   bool isLoading = false;
-
-  final String adminEmail = 'admin@gmail.com';
-  final String adminPassword = '123456';
 
   @override
   void initState() {
@@ -81,26 +79,7 @@ class loginscreenState extends State<loginscreen> {
     });
 
     try {
-      if (email == adminEmail && password == adminPassword) {
-        if (!mounted) return;
-        
-        // Save admin session using Shared Preferences
-        await SharedPrefsHelper.saveUserSession(
-          uid: 'admin_uid',
-          email: adminEmail,
-          role: 'admin',
-        );
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const homepage(),
-          ),
-        );
-
-        return;
-      }
-
+      // Admins log in here with their own Firebase account; the backend decides who is an admin.
       UserCredential userCredential = await auth.signInWithEmailAndPassword(
         email: email,
         password: password,
@@ -120,10 +99,25 @@ class loginscreenState extends State<loginscreen> {
           debugPrint("Failed to fetch user details during login: $e");
         }
 
+        // Register / refresh this user in the backend and get their real role.
+        final backendUser = await Session.syncAfterLogin(role: 'PATIENT', name: fullName, phone: phone);
+
+        if (backendUser?.role == 'DOCTOR') {
+          await auth.signOut();
+          showMessage('This account is registered as a doctor. Please use the doctor login.');
+          return;
+        }
+
+        if (backendUser?.role == 'ADMIN') {
+          await auth.signOut();
+          showMessage('Admin accounts sign in to the HerHealth admin panel, not the app.');
+          return;
+        }
+
         await SharedPrefsHelper.saveUserSession(
           uid: userCredential.user!.uid,
           email: email,
-          fullName: fullName,
+          fullName: backendUser?.name ?? fullName,
           phone: phone,
           role: 'patient',
         );
@@ -165,6 +159,8 @@ class loginscreenState extends State<loginscreen> {
 
         showMessage(message);
       }
+    } on LoginFailed catch (e) {
+      showMessage(e.message);
     } catch (e) {
       if (mounted) showMessage('Something went wrong. Please try again.');
     } finally {

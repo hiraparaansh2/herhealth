@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:herhealth/doctor/docregisterscreen.dart';
 
 class docterms extends StatelessWidget {
   const docterms({super.key});

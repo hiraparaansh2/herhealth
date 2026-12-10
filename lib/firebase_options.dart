@@ -45,6 +45,7 @@ class DefaultFirebaseOptions {
     appId: '1:460890582542:web:8db3f83dd788f593a3565f',
     messagingSenderId: '460890582542',
     projectId: 'herhealth-87b6b',
+    databaseURL: 'https://herhealth-87b6b-default-rtdb.firebaseio.com',
     authDomain: 'herhealth-87b6b.firebaseapp.com',
     storageBucket: 'herhealth-87b6b.firebasestorage.app',
     measurementId: 'G-WRQM4VZ2B1',
@@ -55,6 +56,7 @@ class DefaultFirebaseOptions {
     appId: '1:460890582542:android:46d25c2b14153a4ca3565f',
     messagingSenderId: '460890582542',
     projectId: 'herhealth-87b6b',
+    databaseURL: 'https://herhealth-87b6b-default-rtdb.firebaseio.com',
     storageBucket: 'herhealth-87b6b.firebasestorage.app',
   );
 
@@ -63,6 +65,7 @@ class DefaultFirebaseOptions {
     appId: '1:460890582542:ios:4c9474eef4f145efa3565f',
     messagingSenderId: '460890582542',
     projectId: 'herhealth-87b6b',
+    databaseURL: 'https://herhealth-87b6b-default-rtdb.firebaseio.com',
     storageBucket: 'herhealth-87b6b.firebasestorage.app',
     iosBundleId: 'com.example.herhealth',
   );
@@ -72,6 +75,7 @@ class DefaultFirebaseOptions {
     appId: '1:460890582542:ios:4c9474eef4f145efa3565f',
     messagingSenderId: '460890582542',
     projectId: 'herhealth-87b6b',
+    databaseURL: 'https://herhealth-87b6b-default-rtdb.firebaseio.com',
     storageBucket: 'herhealth-87b6b.firebasestorage.app',
     iosBundleId: 'com.example.herhealth',
   );
@@ -81,6 +85,7 @@ class DefaultFirebaseOptions {
     appId: '1:460890582542:web:4692345a8ae6ee11a3565f',
     messagingSenderId: '460890582542',
     projectId: 'herhealth-87b6b',
+    databaseURL: 'https://herhealth-87b6b-default-rtdb.firebaseio.com',
     authDomain: 'herhealth-87b6b.firebaseapp.com',
     storageBucket: 'herhealth-87b6b.firebasestorage.app',
     measurementId: 'G-HGXB0ZWJPP',

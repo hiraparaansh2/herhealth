@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/addschedule.dart';
 import 'package:herhealth/doctor/aptrequest.dart';
+import 'package:herhealth/doctor/docclinicprofile.dart';
 import 'package:herhealth/doctor/docfeedback.dart';
 import 'package:herhealth/doctor/docprescriptions.dart';
 import 'package:herhealth/doctor/patchats.dart';
 import 'package:herhealth/doctor/viewappointment.dart';
 import 'package:herhealth/doctor/viewpayment.dart';
 
-import '../patient/appointments.dart';
 
 class dochome extends StatefulWidget {
   const dochome({super.key});
@@ -48,6 +48,11 @@ class _dochomeState extends State<dochome> {
       'title': 'Feedback',
       'icon': Icons.reviews_outlined,
       'screen': const docfeedback(),
+    },
+    {
+      'title': 'clinic profile',
+      'icon': Icons.badge_outlined,
+      'screen': const docclinicprofile(),
     },
   ];
 

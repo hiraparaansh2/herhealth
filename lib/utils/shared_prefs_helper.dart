@@ -29,6 +29,13 @@ class SharedPrefsHelper {
     }
   }
 
+  /// Marks the session as logged in with [role] ('patient' | 'doctor' | 'admin'), keeping other saved fields.
+  static Future<void> saveRole(String role) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(keyIsLoggedIn, true);
+    await prefs.setString(keyRole, role);
+  }
+
   static Future<void> clearSession() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.clear(); // Clears all saved data
