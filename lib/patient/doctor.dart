@@ -1,22 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:herhealth/colors.dart';
-class doctor extends StatefulWidget {
+import 'package:herhealth/patient/finddoctors.dart';
+
+/// Patient "Doctor" tab in the bottom bar: the same doctor search as "Find Doctor".
+class doctor extends StatelessWidget {
   const doctor({super.key});
 
   @override
-  State<doctor> createState() => _doctorState();
-}
-
-class _doctorState extends State<doctor> {
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: Icon(Icons.person),
-        backgroundColor: colors.pink400,
-        automaticallyImplyLeading: false,
-        title: Text("doctor",style: TextStyle(fontSize: 30),),
-      ),
-    );
+    return const finddoctors(showBack: false);
   }
 }

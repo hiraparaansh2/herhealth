@@ -2,12 +2,14 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:herhealth/firebase_options.dart';
 import 'package:herhealth/option.dart';
+import 'package:herhealth/services/api_service.dart';
 
 void main () async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await ApiService.init(); // loads the saved server address
   runApp(const MyApp());
 }
 

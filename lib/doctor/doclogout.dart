@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docloginscreen.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart';
+import 'package:herhealth/services/session.dart';
 
 class doclogout extends StatelessWidget {
-  const doclogout({super.key});
+  /// Called when the doctor taps Cancel (the profile drawer goes back to "Profile").
+  final VoidCallback? onCancel;
+
+  const doclogout({super.key, this.onCancel});
 
   Future<void> _handleLogout(BuildContext context) async {
     try {
-      await SharedPrefsHelper.clearSession();
-      await FirebaseAuth.instance.signOut();
+      await Session.logout();
       
       if (context.mounted) {
         Navigator.of(context).pushAndRemoveUntil(
@@ -85,7 +86,11 @@ class doclogout extends StatelessWidget {
                           ),
                         ),
                         onPressed: () {
-                          Navigator.pop(context);
+                          if (onCancel != null) {
+                            onCancel!();
+                          } else {
+                            Navigator.maybePop(context);
+                          }
                         },
                         child: const Text(
                           'Cancel',

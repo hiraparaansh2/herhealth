@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/patient/termsdialog.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; 
+import 'package:herhealth/services/session.dart';
+import 'package:herhealth/patient/homepage.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/loginscreen.dart';
-import 'package:herhealth/services/api_service.dart'; // Import API Service
-import 'package:herhealth/services/api_service.dart'; // Import API Service
+import 'package:herhealth/services/api_service.dart';
 
 class registrationscreen extends StatefulWidget {
   const registrationscreen({super.key});
@@ -24,7 +23,6 @@ class registrationscreenstate extends State<registrationscreen> {
   final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController = TextEditingController();
 
-  final DatabaseReference dbRef = FirebaseDatabase.instance.ref().child('patientregister');
   final FirebaseAuth auth = FirebaseAuth.instance;
 
   bool isPasswordVisible = false;
@@ -40,21 +38,6 @@ class registrationscreenstate extends State<registrationscreen> {
     passwordController.dispose();
     confirmPasswordController.dispose();
     super.dispose();
-  }
-
-  Future<void> saveRegistrationSession({
-    required String uid,
-    required String fullName,
-    required String email,
-    required String phone,
-  }) async {
-    await SharedPrefsHelper.saveUserSession(
-      uid: uid,
-      fullName: fullName,
-      email: email,
-      phone: phone,
-      role: 'patient',
-    );
   }
 
   Future<void> registerUser() async {
@@ -81,41 +64,15 @@ class registrationscreenstate extends State<registrationscreen> {
       final String fullName = fullNameController.text.trim();
       final String phone = phoneController.text.trim();
 
+      // Step 1: create the login in Firebase (the password is stored only there)
       UserCredential userCredential = await auth.createUserWithEmailAndPassword(
         email: email,
         password: passwordController.text.trim(),
       );
+      await userCredential.user?.updateDisplayName(fullName);
 
-      String uid = userCredential.user?.uid ?? '';
-      
-      // Generating Firebase ID Token and printing to console (Server Log)
-      String? idToken = await userCredential.user?.getIdToken();
-
-      if (idToken != null) {
-        // Print the token to the server log (Console)
-        debugPrint("==================================================");
-        debugPrint("FIREBASE AUTH TOKEN GENERATED (REGISTER):");
-        debugPrint(idToken);
-        debugPrint("==================================================");
-         
-         // Backend API Sync
-         try {
-           // If backend is removed, this block can be ignored. 
-           // Token is generated securely above.
-         } catch (apiError) {
-           // Ignored
-         }
-      }
-
-      Map<String, dynamic> patientData = {
-        'uid': uid,
-        'fullName': fullName,
-        'email': email,
-        'phone': phone,
-        'createdAt': ServerValue.timestamp,
-      };
-
-      await dbRef.child(uid).set(patientData);
+      // Step 2: create the patient (role USER) in MySQL through the backend
+      await Session.loginToBackend(expectedRole: 'USER', name: fullName, phone: phone);
 
       setState(() {
         isLoading = false;
@@ -130,14 +87,18 @@ class registrationscreenstate extends State<registrationscreen> {
         ),
       );
 
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (context) => loginscreen(
-            initialEmail: email,
-            initialPassword: passwordController.text.trim(),
-          ),
-        ),
+        MaterialPageRoute(builder: (context) => const homepage()),
+        (route) => false,
+      );
+    } on ApiException catch (e) {
+      setState(() {
+        isLoading = false;
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
       );
     } on FirebaseAuthException catch (e) {
       setState(() {

@@ -1,222 +1,212 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_database/firebase_database.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart';
 import 'package:herhealth/colors.dart';
+import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/widgets/common.dart';
 
+/// FEEDBACK AND RATINGS (patient).
+///
+/// - With an [appointment]: the rating form for that completed appointment.
+/// - Without: the list of completed appointments still waiting for feedback,
+///   and the feedback the patient already gave.
+///
+/// The backend allows feedback only for a COMPLETED appointment, and only once.
+/// POST /api/feedback {appointmentPublicId, rating 1-5, comment}   GET /api/feedback/my
 class feedback extends StatefulWidget {
-  const feedback({super.key});
+  final Map<String, dynamic>? appointment;
+
+  const feedback({super.key, this.appointment});
 
   @override
-  State<feedback> createState() => feedbackState();
+  State<feedback> createState() => _feedbackState();
 }
 
-class feedbackState extends State<feedback> {
-  double rating = 0;
-  final TextEditingController feedbackController = TextEditingController();
-  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref();
-  bool _isSubmitting = false;
+class _feedbackState extends State<feedback> {
+  final GlobalKey<AsyncViewState<Map<String, dynamic>>> _view = GlobalKey();
 
-  Future<void> submitFeedback() async {
-    if (rating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a rating')),
-      );
-      return;
-    } 
-    
-    if (feedbackController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your feedback')),
-      );
-      return;
+  Future<Map<String, dynamic>> _load() async {
+    final List given = await ApiService.get('feedback/my');
+    final List past = await ApiService.get('appointments/my?period=PAST');
+    final done = given.map((f) => f['appointmentPublicId']).toSet();
+    final waiting = past.where((a) => a['status'] == 'COMPLETED' && !done.contains(a['publicId'])).toList();
+    return {'given': given, 'waiting': waiting};
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.appointment != null) {
+      return _FeedbackForm(appointment: widget.appointment!);
     }
-
-    setState(() {
-      _isSubmitting = true;
-    });
-
-    try {
-      // Get user info from local session (SharedPreferences)
-      final String? uid = await SharedPrefsHelper.getUid();
-      final String? userName = await SharedPrefsHelper.getFullName();
-      final String? email = await SharedPrefsHelper.getEmail();
-
-      // Save to Firebase Realtime Database
-      final newFeedbackRef = _dbRef.child('feedbacks').push();
-      await newFeedbackRef.set({
-        'uid': uid ?? 'unknown_uid',
-        'userName': userName ?? 'Anonymous User',
-        'email': email ?? '',
-        'rating': rating,
-        'description': feedbackController.text.trim(),
-        'timestamp': ServerValue.timestamp,
-        'status': 'UNREAD', // Admin can mark it as read later
-      });
-
-      if (!mounted) return;
-      
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Row(
-              children: [
-                Icon(Icons.check_circle, color: Colors.green),
-                SizedBox(width: 10),
-                Text('Thank You!'),
-              ],
-            ),
-            content: const Text('Your feedback has been submitted to the admin successfully.'),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  if (mounted) {
-                    setState(() {
-                      rating = 0;
-                      feedbackController.clear();
-                    });
-                  }
-                },
-                child: const Text('OK', style: TextStyle(color: colors.pink500, fontWeight: FontWeight.bold)),
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: AppBar(title: const Text('Feedback')),
+      body: AsyncView<Map<String, dynamic>>(
+        key: _view,
+        load: _load,
+        builder: (context, data) {
+          final List waiting = data['waiting'];
+          final List given = data['given'];
+          if (waiting.isEmpty && given.isEmpty) {
+            return ListView(children: const [
+              SizedBox(height: 120),
+              EmptyView(
+                icon: Icons.star_border,
+                message: 'No feedback yet.\nYou can rate a doctor after a completed appointment.',
               ),
+            ]);
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (waiting.isNotEmpty) const _Heading('Waiting for your feedback'),
+              for (final a in waiting)
+                AppCard(
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => _FeedbackForm(appointment: Map<String, dynamic>.from(a))),
+                    );
+                    _view.currentState?.reload();
+                  },
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Dr. ${a['doctorName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(formatDate(a['date']), style: const TextStyle(color: colors.secondaryText)),
+                      ]),
+                    ),
+                    const Text('Rate now', style: TextStyle(color: colors.pink700, fontWeight: FontWeight.w700)),
+                    const Icon(Icons.chevron_right, color: colors.pink700),
+                  ]),
+                ),
+              if (given.isNotEmpty) const _Heading('Feedback you gave'),
+              for (final f in given)
+                AppCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(
+                        child: Text('Dr. ${f['doctorName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                      for (int i = 0; i < 5; i++)
+                        Icon(i < (f['rating'] ?? 0) ? Icons.star : Icons.star_border, size: 16, color: Colors.amber),
+                    ]),
+                    if ((f['comment'] ?? '').toString().isNotEmpty) Text(f['comment']),
+                    Text(formatDateTime(f['createdAt']),
+                        style: const TextStyle(fontSize: 11, color: colors.secondaryText)),
+                  ]),
+                ),
             ],
           );
         },
-      );
-    } catch (e) {
-      debugPrint('Error submitting feedback: $e');
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  final String text;
+
+  const _Heading(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, top: 4),
+      child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+class _FeedbackForm extends StatefulWidget {
+  final Map<String, dynamic> appointment;
+
+  const _FeedbackForm({required this.appointment});
+
+  @override
+  State<_FeedbackForm> createState() => _FeedbackFormState();
+}
+
+class _FeedbackFormState extends State<_FeedbackForm> {
+  final TextEditingController _comment = TextEditingController();
+  int _rating = 0;
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_rating == 0) {
+      showMessage(context, 'Please choose a rating from 1 to 5 stars.', error: true);
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await ApiService.post('feedback', {
+        'appointmentPublicId': widget.appointment['publicId'],
+        'rating': _rating,
+        'comment': _comment.text.trim(),
+      });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to submit feedback: $e'), backgroundColor: Colors.red),
-      );
-    } finally {
+      showMessage(context, 'Thank you for your feedback!');
+      Navigator.pop(context, true);
+    } on ApiException catch (e) {
       if (mounted) {
-        setState(() {
-          _isSubmitting = false;
-        });
+        showMessage(context, e.message, error: true);
+        setState(() => _sending = false);
       }
     }
   }
 
   @override
-  void dispose() {
-    feedbackController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final a = widget.appointment;
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(leading: Icon(Icons.feedback,size: 30,),
-        automaticallyImplyLeading: false,
-        backgroundColor: colors.pink400,
-        title: Text("feedback",style: TextStyle(fontSize: 30),),),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Center(
-              child: Text(
-                'Rate Your Experience',
-                style: TextStyle(
-                  color: Colors.pinkAccent,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+      backgroundColor: colors.background,
+      appBar: AppBar(title: const Text('Give Feedback')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          AppCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Dr. ${a['doctorName']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Text('Appointment on ${formatDate(a['date'])}', style: const TextStyle(color: colors.secondaryText)),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          const Center(child: Text('How was your consultation?', style: TextStyle(fontWeight: FontWeight.w600))),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (int i = 1; i <= 5; i++)
+                IconButton(
+                  iconSize: 40,
+                  onPressed: () => setState(() => _rating = i),
+                  icon: Icon(i <= _rating ? Icons.star : Icons.star_border, color: Colors.amber),
                 ),
-              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _comment,
+            maxLines: 4,
+            maxLength: 1000,
+            decoration: const InputDecoration(
+              labelText: 'Write a review (optional)',
+              border: OutlineInputBorder(),
+              filled: true,
+              fillColor: Colors.white,
             ),
-            const SizedBox(height: 20),
-            const Center(
-              child: Text(
-                'How was your experience with DocHealth?',
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                return IconButton(
-                  onPressed: () {
-                    setState(() {
-                      rating = index + 1.0;
-                    });
-                  },
-                  icon: Icon(
-                    index < rating
-                        ? Icons.star
-                        : Icons.star_border,
-                    color: Colors.pinkAccent,
-                    size: 35,
-                  ),
-                );
-              }),
-            ),
-            Center(
-              child: Text('$rating / 5 Stars'),
-            ),
-            const SizedBox(height: 30),
-            const Text(
-              'Write Your Feedback',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.pinkAccent
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: feedbackController,
-              maxLines: 6,
-              maxLength: 500,
-              decoration: InputDecoration(
-                hintText: 'Share your experience...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _isSubmitting ? null : submitFeedback,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.pink400,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
-                      )
-                    : const Text(
-                        'Submit Feedback',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton(
+            onPressed: _sending ? null : _submit,
+            style: ElevatedButton.styleFrom(backgroundColor: colors.pink700, foregroundColor: Colors.white),
+            child: Text(_sending ? 'Sending...' : 'Submit feedback'),
+          ),
+        ],
       ),
     );
   }

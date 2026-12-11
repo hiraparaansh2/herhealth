@@ -1,4 +1,6 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:herhealth/widgets/common.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docloginscreen.dart';
 
@@ -22,6 +24,23 @@ class _docforgotpasswordState extends State<docforgotpassword> with SingleTicker
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Firebase sends an email with a link to choose a new password.
+  Future<void> _sendResetLink() async {
+    final address = email.text.trim();
+    if (address.isEmpty) {
+      showMessage(context, 'Please enter your registered email address.', error: true);
+      return;
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: address);
+      if (!mounted) return;
+      showMessage(context, 'Password reset link sent. Please check your inbox and spam folder.');
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      showMessage(context, e.code == 'invalid-email' ? 'Please enter a valid email address.' : 'Could not send the link. Please try again.', error: true);
+    }
   }
 
   @override
@@ -57,7 +76,7 @@ class _docforgotpasswordState extends State<docforgotpassword> with SingleTicker
             SizedBox(height: 10,),
             Text("No worries! Enter your registered email address"),
             SizedBox(height: 5,),
-            Text("and we'll send you a verification code."),
+            Text("and we'll send you a password reset link."),
             SizedBox(height: 20,),
             Padding(
               padding: const EdgeInsets.all(8.0),
@@ -72,8 +91,8 @@ class _docforgotpasswordState extends State<docforgotpassword> with SingleTicker
             ),
             SizedBox(height: 10,),
             TextButton(
-              onPressed: (){},
-              child: Text("Send OTP",style: TextStyle(color: Colors.blue),),
+              onPressed: _sendResetLink,
+              child: Text("Send reset link",style: TextStyle(color: Colors.blue),),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

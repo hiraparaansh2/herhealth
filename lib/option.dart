@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docsplashscreen.dart';
-import 'package:herhealth/patient/loginscreen.dart';
 import 'package:herhealth/patient/splashscreen.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart';
+import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/services/session.dart';
 
 class option extends StatefulWidget {
   const option({super.key});
@@ -21,35 +21,66 @@ class _optionState extends State<option> {
     _checkRoleAndNavigate();
   }
 
+  // Asks the backend who is logged in (see services/session.dart) and opens the
+  // right side of the app. The role is never taken from the phone alone.
   Future<void> _checkRoleAndNavigate() async {
-    bool isLoggedIn = await SharedPrefsHelper.isLoggedIn();
+    final String? role = await Session.restore();
 
-    if (isLoggedIn) {
-      String? role = await SharedPrefsHelper.getRole();
+    if (!mounted) return;
 
-      if (!mounted) return;
-
-      if (role == 'doctor') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const docsplashscreen()),
-        );
-        return;
-      } else if (role == 'patient' || role == 'admin') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const splashscreen()),
-        );
-        return;
-      }
+    if (role == 'DOCTOR') {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const docsplashscreen()),
+      );
+      return;
+    }
+    if (role == 'USER') {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const splashscreen()),
+      );
+      return;
     }
 
-    // If not logged in, stop loading and show the options
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-      });
-    }
+    // Not logged in: show the role choice
+    setState(() {
+      _isLoading = false;
+    });
+  }
+
+  // Lets you point the app at the computer that runs the backend (for testing on real phones)
+  Future<void> _editServerAddress() async {
+    final controller = TextEditingController(text: ApiService.serverUrl);
+    final String? value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Server address'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Address of the HerHealth backend. On a real phone use the computer\'s Wi-Fi address, for example http://192.168.1.10:8080',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'http://192.168.1.10:8080'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Use default')),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (value == null) return;
+    await ApiService.setServerUrl(value);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -352,7 +383,16 @@ class _optionState extends State<option> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _editServerAddress,
+                icon: const Icon(Icons.dns_outlined, size: 16, color: Color(0xFF68717D)),
+                label: Text(
+                  'Server: ${ApiService.serverUrl}',
+                  style: const TextStyle(color: Color(0xFF68717D), fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 12),
             ],
           ),
         ),
