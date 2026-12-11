@@ -1,22 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:herhealth/shared/appointment_list.dart';
 
-class docappointments extends StatefulWidget {
+/// Bottom tab: upcoming and past appointments of the doctor.
+class docappointments extends StatelessWidget {
   const docappointments({super.key});
 
   @override
-  State<docappointments> createState() => _docappointmentsState();
-}
-
-class _docappointmentsState extends State<docappointments> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: Icon(Icons.calendar_month),
-        backgroundColor: Colors.lightBlue,
-        automaticallyImplyLeading: false,
-        title: Text("appointment",style: TextStyle(fontSize: 30),),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const AppointmentListScreen(title: 'Appointments', showBack: false);
 }

@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:herhealth/shared/reschedule_requests.dart';
 
-class docrescheduleappointments extends StatefulWidget {
+/// Profile drawer: reschedule requests of the doctor's appointments (approve / reject).
+class docrescheduleappointments extends StatelessWidget {
   const docrescheduleappointments({super.key});
 
   @override
-  State<docrescheduleappointments> createState() => _docrescheduleappointmentsState();
-}
-
-class _docrescheduleappointmentsState extends State<docrescheduleappointments> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold();
-  }
+  Widget build(BuildContext context) => const RescheduleRequestsScreen(showAppBar: false);
 }

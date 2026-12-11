@@ -11,7 +11,7 @@ import 'package:herhealth/patient/patientprofiledetails.dart';
 import 'package:herhealth/patient/paymenthistory.dart';
 import 'package:herhealth/patient/prescriptions.dart';
 import 'package:herhealth/patient/raisecomplain.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
+import 'package:herhealth/services/session.dart';
 
 class profile extends StatefulWidget {
   const profile({super.key});
@@ -22,26 +22,8 @@ class profile extends StatefulWidget {
 
 class _profileState extends State<profile> {
   int selectedMenu = 1;
-  String _patientName = 'Loading...';
-  String _patientEmail = 'Loading...';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadPatientData();
-  }
-
-  Future<void> _loadPatientData() async {
-    String? name = await SharedPrefsHelper.getFullName();
-    String? email = await SharedPrefsHelper.getEmail();
-    
-    if (mounted) {
-      setState(() {
-        _patientName = name ?? 'Patient Name';
-        _patientEmail = email ?? 'patient@gmail.com';
-      });
-    }
-  }
+  String get _patientName => Session.name.isEmpty ? 'Patient' : Session.name;
+  String get _patientEmail => Session.email;
 
   final List<Map<String, dynamic>> menus = [
     {'title': 'Profile', 'icon': Icons.person, 'index': 1},
@@ -49,7 +31,7 @@ class _profileState extends State<profile> {
     {'title': 'Payment History', 'icon': Icons.payment_outlined, 'index': 3},
     {'title': 'Prescriptions', 'icon': Icons.receipt_long, 'index': 4},
     {'title': 'Chat With Doctor', 'icon': Icons.chat, 'index': 5},
-    {'title': 'Raise complain', 'icon': Icons.report_problem, 'index': 6},
+    {'title': 'Complaints', 'icon': Icons.report_problem, 'index': 6},
     {'title': 'Contact Us', 'icon': Icons.contact_mail, 'index': 7},
     {'title': 'About Us', 'icon': Icons.contact_support, 'index': 8},
     {'title': 'FAQ', 'icon': Icons.help_center, 'index': 9},
@@ -75,7 +57,7 @@ class _profileState extends State<profile> {
         return const chatwithdoctor();
 
       case 6:
-        return const raisecomplain();
+        return const raisecomplain(showAppBar: false);
 
       case 7:
         return const contactus();
@@ -87,7 +69,7 @@ class _profileState extends State<profile> {
         return faq();
 
       case 10:
-        return const logout();
+        return logout(onCancel: () => setState(() => selectedMenu = 1));
 
       default:
         return const home();

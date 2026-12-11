@@ -1,560 +1,361 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/colors.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
+import 'package:herhealth/patient/finddoctors.dart' show DoctorAvatar;
+import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/widgets/common.dart';
+import 'package:image_picker/image_picker.dart';
 
+/// MY DOCTOR PROFILE: professional details, photo and verification documents.
+///
+/// A doctor account has two parts in the backend:
+///   - the user (name, email)            -> created at registration
+///   - the doctor profile (this screen)  -> POST /api/doctors/profile the first time,
+///                                          PUT  /api/doctors/profile afterwards
+/// The admin verifies the profile (using the uploaded documents) before patients can see it.
+///
+/// Files are uploaded to our own backend (POST /api/files) and only their path is saved.
 class docprofiledetails extends StatefulWidget {
-  const docprofiledetails({super.key});
+  /// true when opened as its own page; false inside the profile drawer
+  final bool showAppBar;
+
+  const docprofiledetails({super.key, this.showAppBar = false});
 
   @override
   State<docprofiledetails> createState() => docprofiledetailsstate();
 }
 
 class docprofiledetailsstate extends State<docprofiledetails> {
+  static const Map<String, String> documentTypes = {
+    'DEGREE': 'Degree certificate',
+    'REGISTRATION_CERTIFICATE': 'Medical registration certificate',
+    'ID_PROOF': 'Identity proof',
+  };
+
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-
-  // Personal controllers
-  final TextEditingController fullname = TextEditingController();
-  final TextEditingController email = TextEditingController();
-  final TextEditingController phonenumber = TextEditingController();
-  
-  // Other Controllers (assuming they exist below in your file)
-  final TextEditingController phone = TextEditingController();
-  final TextEditingController gender = TextEditingController();
-
-  // Professional controllers
-  final TextEditingController registrationnumber = TextEditingController();
   final TextEditingController specialization = TextEditingController();
+  final TextEditingController registrationnumber = TextEditingController();
   final TextEditingController qualification = TextEditingController();
   final TextEditingController experienceyears = TextEditingController();
-  final TextEditingController hospitalorclinic = TextEditingController();
   final TextEditingController consultationfee = TextEditingController();
+  final TextEditingController bio = TextEditingController();
 
-  File? profileImage;
-  final ImagePicker imagePicker = ImagePicker();
-  bool _isLoadingData = true; // Added loading state for fetching data
+  bool _loading = true;
+  bool _saving = false;
+  bool _uploading = false;
+  String? _error;
 
-  final List<String> specializationList = [
-    'General Physician',
-    'Gynecologist',
-    'Obstetrician',
-    'Pediatrician',
-    'Dermatologist',
-    'Cardiologist',
-    'Oncologist',
-    'Endocrinologist',
-    'Psychiatrist',
-    'Other',
-  ];
+  Map<String, dynamic>? _doctor; // null = the profile is not created yet
+  List _categories = []; // every category the admin created
+  final Set<String> _selectedCategories = {};
+  String? _imageUrl;
+  List _documents = [];
 
   @override
   void initState() {
     super.initState();
-    _loadLocalDoctorData(); // Changed to load from local session first
-  }
-
-  Future<void> _loadLocalDoctorData() async {
-    try {
-      // Fetching data saved during docregisterscreen directly from SharedPreferences
-      String? savedName = await SharedPrefsHelper.getFullName();
-      String? savedEmail = await SharedPrefsHelper.getEmail();
-      
-      // Since phone is not explicitly in getter, we can either add a getter in SharedPrefsHelper
-      // or fetch it if we had one. Let's try to fetch from Firebase as a fallback, 
-      // but primarily populate what we have locally.
-      
-      if (mounted) {
-        setState(() {
-          if (savedName != null) fullname.text = savedName;
-          if (savedEmail != null) email.text = savedEmail;
-        });
-      }
-
-      // Also fetch complete data from Firebase to ensure phone number and everything is perfectly synced
-      await _fetchDoctorData();
-    } catch (e) {
-      debugPrint("Error loading local data: $e");
-      await _fetchDoctorData();
-    }
-  }
-
-  Future<void> _fetchDoctorData() async {
-    try {
-      User? user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        DatabaseReference dbRef = FirebaseDatabase.instance.ref().child('doctorregister').child(user.uid);
-        DataSnapshot snapshot = await dbRef.get();
-
-        if (snapshot.exists) {
-          Map<dynamic, dynamic> data = snapshot.value as Map<dynamic, dynamic>;
-          
-          if (mounted) {
-            setState(() {
-              fullname.text = data['fullName'] ?? fullname.text;
-              email.text = data['email'] ?? email.text;
-              phonenumber.text = data['phone'] ?? '';
-              phone.text = data['phone'] ?? ''; // if you are using 'phone' instead of 'phonenumber'
-              _isLoadingData = false;
-            });
-          }
-        } else {
-          if (mounted) {
-            setState(() => _isLoadingData = false);
-          }
-        }
-      } else {
-        if (mounted) {
-          setState(() => _isLoadingData = false);
-        }
-      }
-    } catch (e) {
-      debugPrint("Error fetching doctor data: $e");
-      if (mounted) {
-        setState(() => _isLoadingData = false);
-      }
-    }
+    _load();
   }
 
   @override
   void dispose() {
-    fullname.dispose();
-    email.dispose();
-    phone.dispose();
-    gender.dispose();
-    registrationnumber.dispose();
     specialization.dispose();
+    registrationnumber.dispose();
     qualification.dispose();
     experienceyears.dispose();
-    hospitalorclinic.dispose();
     consultationfee.dispose();
+    bio.dispose();
     super.dispose();
   }
 
-  Future<void> pickImage(ImageSource source) async {
-    final XFile? pickedFile = await imagePicker.pickImage(
-      source: source,
-      maxWidth: 600,
-      maxHeight: 600,
-      imageQuality: 85,
-    );
-
-    if (pickedFile != null) {
-      setState(() {
-        profileImage = File(pickedFile.path);
-      });
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      _categories = await ApiService.get('categories');
+      try {
+        _doctor = Map<String, dynamic>.from(await ApiService.get('doctors/profile'));
+      } on ApiException catch (e) {
+        if (e.status != 404) rethrow; // 404 = no profile yet, show the empty form
+        _doctor = null;
+      }
+      final d = _doctor;
+      if (d != null) {
+        specialization.text = d['specialization'] ?? '';
+        registrationnumber.text = d['registrationNumber'] ?? '';
+        qualification.text = d['qualification'] ?? '';
+        experienceyears.text = '${d['experienceYears'] ?? ''}';
+        consultationfee.text = '${d['consultationFee'] ?? ''}';
+        bio.text = d['bio'] ?? '';
+        _imageUrl = d['profileImageUrl'];
+        _selectedCategories
+          ..clear()
+          ..addAll([for (final c in d['categories'] ?? []) c['publicId'] as String]);
+        _documents = await ApiService.get('doctors/${d['publicId']}/documents');
+      }
+      if (mounted) setState(() => _loading = false);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e.message;
+        });
+      }
     }
   }
 
-  void showFullScreenImage() {
-    if (profileImage == null) {
-      showImagePickerOptions();
-      return;
+  /// Lets the doctor choose a picture and uploads it. Returns the stored path or null.
+  Future<String?> _pickAndUpload() async {
+    final XFile? file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    if (file == null) return null;
+    setState(() => _uploading = true);
+    try {
+      return await ApiService.upload(await file.readAsBytes(), file.name);
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+      return null;
+    } finally {
+      if (mounted) setState(() => _uploading = false);
     }
-
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            iconTheme: const IconThemeData(color: Colors.white),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.edit, color: Colors.white),
-                tooltip: 'Change Photo',
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  showImagePickerOptions();
-                },
-              ),
-            ],
-          ),
-          body: Center(
-            child: InteractiveViewer(
-              panEnabled: true,
-              minScale: 0.5,
-              maxScale: 4.0,
-              child: Image.file(
-                profileImage!,
-                fit: BoxFit.contain,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
-  void showImagePickerOptions() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Wrap(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: colors.lightBlue400),
-                  title: const Text('Choose from Gallery'),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    pickImage(ImageSource.gallery);
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.camera_alt_outlined, color: colors.lightBlue400),
-                  title: const Text('Take a Photo'),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    pickImage(ImageSource.camera);
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Future<void> _changePhoto() async {
+    final url = await _pickAndUpload();
+    if (url == null || !mounted) return;
+    setState(() => _imageUrl = url);
+    showMessage(context, 'Photo uploaded. Tap "Save profile" to keep it.');
   }
 
   Future<void> saveProfile() async {
     FocusScope.of(context).unfocus();
+    if (!formKey.currentState!.validate()) return;
+    if (_selectedCategories.isEmpty) {
+      showMessage(context, 'Select at least one category.', error: true);
+      return;
+    }
 
-    if (formKey.currentState!.validate()) {
-      final doctorPayload = {
-        'fullname': fullname.text.trim(),
-        'email': email.text.trim(),
-        'phone': phone.text.trim(),
-        'gender': gender.text.trim(),
-        'registrationnumber': registrationnumber.text.trim().toUpperCase(),
-        'specialization': specialization.text.trim(),
-        'qualification': qualification.text.trim(),
-        'experienceyears': experienceyears.text.trim(),
-        'hospitalorclinic': hospitalorclinic.text.trim(),
-        'consultationfee': consultationfee.text.trim(),
-        'imagePath': profileImage?.path,
-        'createdAt': ServerValue.timestamp,
-      };
-
-      final DatabaseReference dbRef =
-      FirebaseDatabase.instance.ref().child('doctorprofile');
-      await dbRef.push().set(doctorPayload);
-
+    setState(() => _saving = true);
+    final body = {
+      'categoryPublicIds': _selectedCategories.toList(),
+      'specialization': specialization.text.trim(),
+      'registrationNumber': registrationnumber.text.trim(),
+      'experienceYears': int.parse(experienceyears.text.trim()),
+      'qualification': qualification.text.trim(),
+      'consultationFee': num.parse(consultationfee.text.trim()),
+      'bio': bio.text.trim(),
+      if (_imageUrl != null && _imageUrl!.isNotEmpty) 'profileImageUrl': _imageUrl,
+    };
+    try {
+      final bool isNew = _doctor == null;
+      if (isNew) {
+        await ApiService.post('doctors/profile', body);
+      } else {
+        await ApiService.put('doctors/profile', body);
+      }
       if (!mounted) return;
+      showMessage(context, isNew ? 'Profile created. Now upload your documents for verification.' : 'Profile saved');
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+    if (mounted) setState(() => _saving = false);
+  }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Doctor profile saved for Dr. ${doctorPayload['fullname']}'),
-          backgroundColor: colors.pink400,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+  Future<void> _addDocument(String type) async {
+    final url = await _pickAndUpload();
+    if (url == null) return;
+    try {
+      await ApiService.post('doctors/documents', {'documentType': type, 'fileUrl': url});
+      if (mounted) showMessage(context, 'Document uploaded');
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
     }
   }
 
-  Widget buildHeading(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: colors.lightBlue400,
-      ),
-    );
-  }
-
-  Widget buildInputLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6.0),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: colors.lightBlue400,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  InputDecoration buildDecoration(String hint, IconData icon, {Widget? suffixIcon, bool enabled = true}) {
+  InputDecoration buildDecoration(String label, IconData icon, [String? hint]) {
     return InputDecoration(
+      labelText: label,
       hintText: hint,
-      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-      prefixIcon: Icon(icon, color: colors.lightBlue400, size: 20),
-      suffixIcon: suffixIcon,
+      prefixIcon: Icon(icon, color: colors.lightBlue700, size: 20),
       filled: true,
-      fillColor: enabled ? Colors.white : Colors.grey.shade100, // Dim background if disabled
+      fillColor: Colors.white,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      disabledBorder: OutlineInputBorder( // Disabled border added
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colors.pink400, width: 1.8),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.redAccent, width: 1.2),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.redAccent, width: 1.8),
-      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
+
+  String? _required(String? v) => (v ?? '').trim().length < 2 ? 'Required' : null;
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoadingData) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(
-          child: CircularProgressIndicator(color: colors.lightBlue),
-        ),
-      );
-    }
-
+    final Widget body = _loading
+        ? const LoadingView()
+        : _error != null
+            ? ErrorView(message: _error!, onRetry: _load)
+            : _form();
+    if (!widget.showAppBar) return body;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: colors.white,
-        automaticallyImplyLeading: false,
-      ),
-      backgroundColor: colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-          child: Form(
-            key: formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Stack(
-                    children: [
-                      GestureDetector(
-                        onTap: showFullScreenImage,
-                        child: CircleAvatar(
-                          radius: 65,
-                          backgroundColor: colors.lightBlue400.withValues(alpha: 0.15),
-                          backgroundImage:
-                          profileImage != null ? FileImage(profileImage!) : null,
-                          child: profileImage == null
-                              ? Icon(Icons.medical_services_outlined,
-                              size: 55, color: colors.lightBlue400)
-                              : null,
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: showImagePickerOptions,
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: colors.lightBlue400,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                            child: const Icon(Icons.camera_alt,
-                                size: 18, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text('Doctor Profile')),
+      body: body,
+    );
+  }
+
+  Widget _form() {
+    final String status = _doctor?['verificationStatus'] ?? '';
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Stack(children: [
+                DoctorAvatar(imageUrl: _imageUrl, radius: 52),
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: GestureDetector(
+                    onTap: _uploading ? null : _changePhoto,
+                    child: const CircleAvatar(
+                      radius: 17,
+                      backgroundColor: colors.lightBlue700,
+                      child: Icon(Icons.camera_alt, size: 17, color: Colors.white),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 24),
-                Center(child: buildHeading("personal details")),
-                const SizedBox(height: 12),
-                buildInputLabel("doctor full name"),
-                TextFormField(
-                  controller: fullname,
-                  enabled: false, // Made read-only
-                  style: TextStyle(color: Colors.grey.shade700), // Dim text
-                  decoration: buildDecoration(
-                      "enter full name (e.g., Dr. Sarah Khan)", Icons.person_outline, enabled: false),
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("official email"),
-                TextFormField(
-                  controller: email,
-                  enabled: false, // Made read-only
-                  style: TextStyle(color: Colors.grey.shade700), // Dim text
-                  decoration: buildDecoration("doctor's email address", Icons.email_outlined, enabled: false),
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("contact phone"),
-                TextFormField(
-                  controller: phone,
-                  enabled: false, // Made read-only
-                  style: TextStyle(color: Colors.grey.shade700), // Dim text
-                  decoration: buildDecoration(
-                      "10-digit mobile number", Icons.phone_outlined, enabled: false),
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("gender"),
-                DropdownButtonFormField<String>(
-                  decoration: buildDecoration("select gender", Icons.wc_outlined),
-                  items: ['Female', 'Male', 'Other']
-                      .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) gender.text = val;
-                  },
-                  validator: (value) {
-                    if (gender.text.isEmpty) {
-                      return 'please select gender';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 24),
-                Center(child: buildHeading("professional details")),
-                const SizedBox(height: 12),
-                buildInputLabel("medical registration number"),
-                TextFormField(
-                  controller: registrationnumber,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: buildDecoration(
-                      "MCI / NMC license number", Icons.badge_outlined),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'medical registration number is required';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("specialization"),
-                DropdownButtonFormField<String>(
-                  decoration: buildDecoration(
-                      "select area of specialty", Icons.local_hospital_outlined),
-                  items: specializationList
-                      .map((spec) =>
-                      DropdownMenuItem(value: spec, child: Text(spec)))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) specialization.text = val;
-                  },
-                  validator: (value) {
-                    if (specialization.text.isEmpty) {
-                      return 'please select specialization';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("qualification degrees"),
-                TextFormField(
-                  controller: qualification,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: buildDecoration(
-                      "e.g., MBBS, MD, MS, DGO", Icons.school_outlined),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'qualifications are required';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("years of experience"),
-                TextFormField(
+              ]),
+            ),
+            const SizedBox(height: 10),
+            if (_uploading) const LinearProgressIndicator(),
+            if (_doctor == null)
+              const Text(
+                'Fill in your professional details. The admin will verify them before patients can book you.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.secondaryText),
+              )
+            else
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Text('Verification: '),
+                StatusChip(status),
+              ]),
+            const SizedBox(height: 18),
+            TextFormField(
+              controller: specialization,
+              decoration: buildDecoration('Specialization', Icons.medical_services_outlined, 'Gynecologist'),
+              validator: _required,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: qualification,
+              decoration: buildDecoration('Qualification', Icons.school_outlined, 'MBBS, MD'),
+              validator: _required,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: registrationnumber,
+              decoration: buildDecoration('Medical registration number', Icons.badge_outlined),
+              validator: (v) => (v ?? '').trim().length < 3 ? 'At least 3 characters' : null,
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: TextFormField(
                   controller: experienceyears,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(2),
-                  ],
-                  decoration: buildDecoration(
-                      "e.g., 8", Icons.timeline_outlined),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'experience is required';
-                    }
-                    return null;
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+                  decoration: buildDecoration('Experience (years)', Icons.work_outline),
+                  validator: (v) {
+                    final years = int.tryParse((v ?? '').trim());
+                    return years == null || years > 70 ? '0 to 70' : null;
                   },
                 ),
-                const SizedBox(height: 16),
-                buildInputLabel("hospital / clinic name"),
-                TextFormField(
-                  controller: hospitalorclinic,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: buildDecoration(
-                      "associated clinic or hospital", Icons.domain_outlined),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'hospital or clinic name is required';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("consultation fee (₹)"),
-                TextFormField(
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextFormField(
                   controller: consultationfee,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(5),
-                  ],
-                  decoration: buildDecoration(
-                      "fee per visit/session", Icons.currency_rupee_outlined),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'consultation fee is required';
-                    }
-                    return null;
-                  },
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  decoration: buildDecoration('Fee (₹)', Icons.currency_rupee),
+                  validator: (v) => num.tryParse((v ?? '').trim()) == null ? 'Enter the fee' : null,
                 ),
-                const SizedBox(height: 32),
-                ElevatedButton(
-                  onPressed: saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.lightBlue400,
-                    foregroundColor: Colors.black,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: bio,
+              maxLines: 3,
+              maxLength: 2000,
+              decoration: buildDecoration('About you (optional)', Icons.info_outline),
+            ),
+            const Text('Categories (up to 5)', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            if (_categories.isEmpty)
+              const Text('The admin has not created any category yet.', style: TextStyle(color: colors.error)),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final c in _categories)
+                  FilterChip(
+                    label: Text(c['name'] ?? ''),
+                    selected: _selectedCategories.contains(c['publicId']),
+                    selectedColor: colors.lightBlue100,
+                    onSelected: (on) => setState(() {
+                      if (!on) {
+                        _selectedCategories.remove(c['publicId']);
+                      } else if (_selectedCategories.length < 5) {
+                        _selectedCategories.add(c['publicId']);
+                      }
+                    }),
                   ),
-                  child: const Text(
-                    "save doctor profile",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
               ],
             ),
-          ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _saving ? null : saveProfile,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.lightBlue700,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: Text(_saving ? 'Saving...' : (_doctor == null ? 'Create profile' : 'Save profile'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
+            if (_doctor != null) ..._documentSection(),
+            const SizedBox(height: 24),
+          ],
         ),
       ),
     );
+  }
+
+  List<Widget> _documentSection() {
+    return [
+      const SizedBox(height: 28),
+      const Text('Verification documents', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const Text('Upload clear photos (JPG / PNG, up to 5 MB). Only you and the admin can see them.',
+          style: TextStyle(fontSize: 12, color: colors.secondaryText)),
+      const SizedBox(height: 8),
+      for (final d in _documents)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.insert_drive_file_outlined, color: colors.lightBlue700),
+          title: Text(documentTypes[d['documentType']] ?? d['documentType'] ?? ''),
+          subtitle: Text('Uploaded ${formatDateTime(d['uploadedAt'])}'),
+          trailing: StatusChip(d['verificationStatus'] ?? 'PENDING'),
+        ),
+      for (final type in documentTypes.entries)
+        OutlinedButton.icon(
+          onPressed: _uploading ? null : () => _addDocument(type.key),
+          icon: const Icon(Icons.upload_file),
+          label: Text('Upload ${type.value.toLowerCase()}'),
+        ),
+    ];
   }
 }

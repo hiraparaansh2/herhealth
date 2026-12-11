@@ -1,12 +1,15 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/colors.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
+import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/services/session.dart';
+import 'package:herhealth/widgets/common.dart';
+import 'package:intl/intl.dart';
 
+/// MY PROFILE (patient).
+///
+/// GET /api/users/me loads the profile, PUT /api/users/me saves it.
+/// Email and phone come from the login (Firebase) and cannot be edited here.
 class profiledetails extends StatefulWidget {
   const profiledetails({super.key});
 
@@ -15,473 +18,221 @@ class profiledetails extends StatefulWidget {
 }
 
 class profiledetailsstate extends State<profiledetails> {
-  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+  static const List<String> bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
+  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
   final TextEditingController fullname = TextEditingController();
+  final TextEditingController displayName = TextEditingController();
   final TextEditingController email = TextEditingController();
   final TextEditingController phone = TextEditingController();
   final TextEditingController dob = TextEditingController();
   final TextEditingController emergencynumber = TextEditingController();
-  final TextEditingController bloodgroup = TextEditingController();
 
   DateTime? selectedDate;
-  File? profileImage;
-  final ImagePicker imagePicker = ImagePicker();
-  bool _isLoadingData = true; // Added loading state
+  String? bloodGroup;
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _loadLocalPatientData();
-  }
-
-  Future<void> _loadLocalPatientData() async {
-    try {
-      String? savedName = await SharedPrefsHelper.getFullName();
-      String? savedEmail = await SharedPrefsHelper.getEmail();
-      
-      if (mounted) {
-        setState(() {
-          if (savedName != null) fullname.text = savedName;
-          if (savedEmail != null) email.text = savedEmail;
-        });
-      }
-      
-      await _fetchPatientData();
-    } catch (e) {
-      debugPrint("Error loading local patient data: $e");
-      await _fetchPatientData();
-    }
-  }
-
-  Future<void> _fetchPatientData() async {
-    try {
-      User? user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        DatabaseReference dbRef = FirebaseDatabase.instance.ref().child('patientregister').child(user.uid);
-        DataSnapshot snapshot = await dbRef.get();
-
-        if (snapshot.exists) {
-          Map<dynamic, dynamic> data = snapshot.value as Map<dynamic, dynamic>;
-          
-          if (mounted) {
-            setState(() {
-              fullname.text = data['fullName'] ?? fullname.text;
-              email.text = data['email'] ?? email.text;
-              phone.text = data['phone'] ?? '';
-              _isLoadingData = false;
-            });
-          }
-        } else {
-          if (mounted) setState(() => _isLoadingData = false);
-        }
-      } else {
-        if (mounted) setState(() => _isLoadingData = false);
-      }
-    } catch (e) {
-      debugPrint("Error fetching patient data: $e");
-      if (mounted) setState(() => _isLoadingData = false);
-    }
+    _load();
   }
 
   @override
   void dispose() {
     fullname.dispose();
+    displayName.dispose();
     email.dispose();
     phone.dispose();
     dob.dispose();
     emergencynumber.dispose();
-    bloodgroup.dispose();
     super.dispose();
   }
 
-  Future<void> pickImage(ImageSource source) async {
-    final XFile? pickedFile = await imagePicker.pickImage(
-      source: source,
-      maxWidth: 600,
-      maxHeight: 600,
-      imageQuality: 85,
-    );
-
-    if (pickedFile != null) {
-      setState(() {
-        profileImage = File(pickedFile.path);
-      });
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final Map<String, dynamic> me = Map<String, dynamic>.from(await ApiService.get('users/me'));
+      if (!mounted) return;
+      fullname.text = me['name'] ?? '';
+      displayName.text = me['displayName'] ?? '';
+      email.text = me['email'] ?? '';
+      phone.text = me['phone'] ?? '';
+      emergencynumber.text = me['emergencyContact'] ?? '';
+      bloodGroup = bloodGroups.contains(me['bloodGroup']) ? me['bloodGroup'] : null;
+      selectedDate = me['dateOfBirth'] == null ? null : DateTime.tryParse(me['dateOfBirth']);
+      dob.text = selectedDate == null ? '' : DateFormat('dd/MM/yyyy').format(selectedDate!);
+      setState(() => _loading = false);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e.message;
+        });
+      }
     }
-  }
-
-  void showFullScreenImage() {
-    if (profileImage == null) {
-      showImagePickerOptions();
-      return;
-    }
-
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            iconTheme: const IconThemeData(color: Colors.white),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.edit, color: Colors.white),
-                tooltip: 'Change Photo',
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  showImagePickerOptions();
-                },
-              ),
-            ],
-          ),
-          body: Center(
-            child: InteractiveViewer(
-              panEnabled: true,
-              minScale: 0.5,
-              maxScale: 4.0,
-              child: Image.file(
-                profileImage!,
-                fit: BoxFit.contain,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void showImagePickerOptions() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Wrap(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.photo_library_outlined, color: colors.pink400),
-                  title: const Text('Choose from Gallery'),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    pickImage(ImageSource.gallery);
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.camera_alt_outlined, color: colors.pink400),
-                  title: const Text('Take a Photo'),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    pickImage(ImageSource.camera);
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   Future<void> pickDateOfBirth() async {
     final DateTime now = DateTime.now();
-      final DateTime eighteenYearsBack = DateTime(now.year,now.month, now.day);
-
     final DateTime? picked = await showDatePicker(
-    context: context,
-    initialDate: selectedDate ?? eighteenYearsBack,
-    firstDate: DateTime(1900),
-    lastDate: now,
-    builder: (context, child) {
-    return Theme(
-    data: Theme.of(context).copyWith(
-    colorScheme: ColorScheme.light(
-    primary: colors.pink400,
-    onPrimary: Colors.white,
-    onSurface: Colors.black87,
-    ),
-    ),
-    child: child!,
+      context: context,
+      initialDate: selectedDate ?? DateTime(now.year - 20, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now.subtract(const Duration(days: 1)),
     );
-    },
-    );
-
     if (picked != null) {
-    setState(() {
-    selectedDate = picked;
-    dob.text =
-    "${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}";
-    });
+      setState(() {
+        selectedDate = picked;
+        dob.text = DateFormat('dd/MM/yyyy').format(picked);
+      });
     }
   }
 
   Future<void> saveProfile() async {
     FocusScope.of(context).unfocus();
+    if (!formKey.currentState!.validate()) return;
 
-    if (formKey.currentState!.validate()) {
-      final profilePayload = {
-        'fullname': fullname.text.trim(),
-        'email': email.text.trim(),
-        'phone': phone.text.trim(),
-        'dob': dob.text.trim(),
-        'emergencynumber': emergencynumber.text.trim(),
-        'bloodgroup': bloodgroup.text.trim().toUpperCase(),
-        'imagePath': profileImage?.path,
-        'createdAt': ServerValue.timestamp,
-      };
-
-      final DatabaseReference dbRef =
-      FirebaseDatabase.instance.ref().child('patientprofile');
-      await dbRef.push().set(profilePayload);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Profile saved for ${profilePayload['fullname']}'),
-          backgroundColor: colors.pink400,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    setState(() => _saving = true);
+    try {
+      await ApiService.put('users/me', {
+        'name': fullname.text.trim(),
+        'displayName': displayName.text.trim(),
+        if (selectedDate != null) 'dateOfBirth': DateFormat('yyyy-MM-dd').format(selectedDate!),
+        'bloodGroup': bloodGroup ?? '',
+        'emergencyContact': emergencynumber.text.trim(),
+      });
+      await Session.refresh();
+      if (mounted) showMessage(context, 'Profile saved');
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
     }
-  }
-
-  Widget buildHeading(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: colors.pink400,
-      ),
-    );
+    if (mounted) setState(() => _saving = false);
   }
 
   Widget buildInputLabel(String label) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6.0),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: colors.pink400,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      padding: const EdgeInsets.only(bottom: 6, top: 14),
+      child: Text(label, style: const TextStyle(color: colors.pink400, fontSize: 14, fontWeight: FontWeight.w600)),
     );
   }
 
-  InputDecoration buildDecoration(String hint, IconData icon, {Widget? suffixIcon, bool enabled = true}) {
+  InputDecoration buildDecoration(String hint, IconData icon, {bool enabled = true}) {
+    OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: color, width: width),
+        );
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
       prefixIcon: Icon(icon, color: colors.pink400, size: 20),
-      suffixIcon: suffixIcon,
       filled: true,
-      fillColor: enabled ? Colors.white : Colors.grey.shade100, // Dim background if disabled
+      fillColor: enabled ? Colors.white : Colors.grey.shade100,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      disabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colors.pink400, width: 1.8),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.redAccent, width: 1.2),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.redAccent, width: 1.8),
-      ),
+      border: border(Colors.grey.shade300),
+      enabledBorder: border(Colors.grey.shade300),
+      disabledBorder: border(Colors.grey.shade300),
+      focusedBorder: border(colors.pink400, 1.8),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoadingData) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(
-          child: CircularProgressIndicator(color: colors.pink400),
-        ),
-      );
-    }
+    if (_loading) return const LoadingView();
+    if (_error != null) return ErrorView(message: _error!, onRetry: _load);
 
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: colors.white,
-        automaticallyImplyLeading: false,
-      ),
-      backgroundColor: colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-          child: Form(
-            key: formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Stack(
-                    children: [
-                      GestureDetector(
-                        onTap: showFullScreenImage,
-                        child: CircleAvatar(
-                          radius: 65,
-                          backgroundColor: colors.pink400.withValues(alpha: 0.15),
-                          backgroundImage:
-                          profileImage != null ? FileImage(profileImage!) : null,
-                          child: profileImage == null
-                              ? Icon(Icons.person_rounded, size: 60, color: colors.pink400)
-                              : null,
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: showImagePickerOptions,
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: colors.pink400,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                            child: const Icon(Icons.camera_alt, size: 18, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Center(child: buildHeading("basic details",)),
-                const SizedBox(height: 12),
-                buildInputLabel("full name"),
-                TextFormField(
-                  controller: fullname,
-                  enabled: false,
-                  style: TextStyle(color: Colors.grey.shade700),
-                  decoration: buildDecoration("enter your full name", Icons.person_outline, enabled: false),
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("email"),
-                TextFormField(
-                  controller: email,
-                  enabled: false,
-                  style: TextStyle(color: Colors.grey.shade700),
-                  decoration: buildDecoration("email id", Icons.email_outlined, enabled: false),
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("phone"),
-                TextFormField(
-                  controller: phone,
-                  enabled: false,
-                  style: TextStyle(color: Colors.grey.shade700),
-                  decoration: buildDecoration("10-digit mobile number", Icons.phone_outlined, enabled: false),
-                ),
-                const SizedBox(height: 24),
-                Center(child: buildHeading("other details")),
-                const SizedBox(height: 12),
-                buildInputLabel("date of birth"),
-                TextFormField(
-                  controller: dob,
-                  readOnly: true,
-                  onTap: pickDateOfBirth,
-                  decoration: buildDecoration(
-                    "DD/MM/YYYY",
-                    Icons.calendar_today_outlined,
-                    suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'please select date of birth';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("emergency number"),
-                TextFormField(
-                  controller: emergencynumber,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(10),
-                  ],
-                  decoration: buildDecoration("guardian or relative contact", Icons.emergency_outlined),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'emergency contact number is required';
-                    }
-                    if (value.trim().length != 10) {
-                      return 'enter a valid 10-digit phone number';
-                    }
-                    if (value.trim() == phone.text.trim()) {
-                      return 'cannot be identical to primary phone';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                buildInputLabel("blood group"),
-                TextFormField(
-                  controller: bloodgroup,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: buildDecoration("enter blood group", Icons.bloodtype_outlined),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'blood group is required';
-                    }
-                    final bloodPattern = RegExp(r'^(A|B|AB|O)[+-]$', caseSensitive: false);
-                    if (!bloodPattern.hasMatch(value.trim())) {
-                      return 'valid types: A+, A-, B+, B-, AB+, AB-, O+, O-';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 32),
-                ElevatedButton(
-                  onPressed: saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.pink400,
-                    foregroundColor: Colors.black,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    "save details",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
+    final String initial = fullname.text.isEmpty ? '?' : fullname.text[0].toUpperCase();
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: CircleAvatar(
+                radius: 48,
+                backgroundColor: colors.pink100,
+                child: Text(initial,
+                    style: const TextStyle(fontSize: 40, color: colors.pink700, fontWeight: FontWeight.bold)),
+              ),
             ),
-          ),
+            buildInputLabel('Full name'),
+            TextFormField(
+              controller: fullname,
+              decoration: buildDecoration('Enter your full name', Icons.person_outline),
+              validator: (v) {
+                final length = (v ?? '').trim().length;
+                return length < 2 || length > 80 ? 'Name must be 2 to 80 characters' : null;
+              },
+            ),
+            buildInputLabel('Private name shown to doctors (optional)'),
+            TextFormField(
+              controller: displayName,
+              maxLength: 100,
+              decoration: buildDecoration('Leave empty to show your real name', Icons.badge_outlined),
+            ),
+            buildInputLabel('Email'),
+            TextFormField(
+              controller: email,
+              enabled: false,
+              decoration: buildDecoration('Email', Icons.email_outlined, enabled: false),
+            ),
+            if (phone.text.isNotEmpty) ...[
+              buildInputLabel('Phone'),
+              TextFormField(
+                controller: phone,
+                enabled: false,
+                decoration: buildDecoration('Phone', Icons.phone_outlined, enabled: false),
+              ),
+            ],
+            buildInputLabel('Date of birth'),
+            TextFormField(
+              controller: dob,
+              readOnly: true,
+              onTap: pickDateOfBirth,
+              decoration: buildDecoration('DD/MM/YYYY', Icons.calendar_today_outlined),
+            ),
+            buildInputLabel('Emergency contact number'),
+            TextFormField(
+              controller: emergencynumber,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+              decoration: buildDecoration('Guardian or relative contact', Icons.emergency_outlined),
+              validator: (v) {
+                final value = (v ?? '').trim();
+                if (value.isEmpty) return null; // optional
+                if (value.length != 10) return 'Enter a valid 10-digit phone number';
+                return null;
+              },
+            ),
+            buildInputLabel('Blood group'),
+            DropdownButtonFormField<String>(
+              initialValue: bloodGroup,
+              decoration: buildDecoration('Select blood group', Icons.bloodtype_outlined),
+              items: [for (final g in bloodGroups) DropdownMenuItem(value: g, child: Text(g))],
+              onChanged: (value) => setState(() => bloodGroup = value),
+            ),
+            const SizedBox(height: 28),
+            ElevatedButton(
+              onPressed: _saving ? null : saveProfile,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.pink400,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: Text(_saving ? 'Saving...' : 'Save details',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 24),
+          ],
         ),
       ),
     );

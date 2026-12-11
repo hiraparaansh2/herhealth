@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/onbordingscreen.dart';
 import 'package:herhealth/patient/homepage.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
+import 'package:herhealth/services/session.dart';
 
 class splashscreen extends StatefulWidget {
   const splashscreen({super.key});
@@ -25,7 +25,8 @@ class _splashscreenState extends State<splashscreen> {
     if (!mounted) return;
 
     // Checking SharedPreferences through helper
-    bool isLoggedIn = await SharedPrefsHelper.isLoggedIn();
+    // Only a logged-in PATIENT may enter the patient home (the role comes from the backend)
+    bool isLoggedIn = Session.isPatient;
 
     if (isLoggedIn) {
       // User is already logged in, navigate to Home Page
@@ -73,7 +74,7 @@ class _splashscreenState extends State<splashscreen> {
               ),
               const SizedBox(height: 28),
               const Text(
-                "DocHealth",
+                "HerHealth",
                 style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.bold,

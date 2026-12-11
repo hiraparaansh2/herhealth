@@ -1,21 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:herhealth/shared/appointment_list.dart';
 
-class viewappointment extends StatefulWidget {
+/// All appointments of the doctor (opened from the home screen).
+class viewappointment extends StatelessWidget {
   const viewappointment({super.key});
 
   @override
-  State<viewappointment> createState() => _viewappointmentState();
-}
-
-class _viewappointmentState extends State<viewappointment> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.lightBlue,
-        automaticallyImplyLeading: false,
-        title: Text("Appointments",),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const AppointmentListScreen(title: 'My Appointments');
 }

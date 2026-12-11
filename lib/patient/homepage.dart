@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/appointments.dart';
 import 'package:herhealth/patient/doctor.dart';
 import 'package:herhealth/patient/home.dart';
 import 'package:herhealth/patient/profile.dart';
-import 'package:herhealth/patient/loginscreen.dart';
 
 class homepage extends StatefulWidget {
   const homepage({super.key});
@@ -24,20 +21,6 @@ class homepagestate extends State<homepage> {
     appointments(),
     profile(),
   ];
-
-  Future<void> logoutUser() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
-    await FirebaseAuth.instance.signOut();
-
-    if (!mounted) return;
-
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const loginscreen()),
-          (route) => false,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +42,7 @@ class homepagestate extends State<homepage> {
             label: "Home",
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.person),
+            icon: Icon(Icons.medical_services),
             label: "Doctor",
           ),
           BottomNavigationBarItem(

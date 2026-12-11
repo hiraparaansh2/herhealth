@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:herhealth/colors.dart';
+import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/widgets/common.dart';
 
-class slotitem {
-  String label;
-  bool isbreak;
-  bool isavailable;
-
-  slotitem({
-    required this.label,
-    this.isbreak = false,
-    this.isavailable = true,
-  });
-}
-
+/// MY WEEKLY SCHEDULE (doctor).
+///
+/// The doctor says on which days and between which times patients can book,
+/// for example MONDAY 09:00 - 13:00 and MONDAY 17:00 - 20:00. The backend cuts
+/// every range into 30-minute slots that patients see on the booking screen.
+///
+/// GET    /api/doctors/{myId}/availability
+/// POST   /api/doctors/availability            {dayOfWeek, startTime, endTime}
+/// PUT    /api/doctors/availability/{id}       (switch a range on / off)
+/// DELETE /api/doctors/availability/{id}
 class addschedule extends StatefulWidget {
   const addschedule({super.key});
 
@@ -21,517 +21,140 @@ class addschedule extends StatefulWidget {
 }
 
 class addschedulestate extends State<addschedule> {
-  DateTime? selecteddate;
-  String selectedstarttime = '10:00 AM';
-  String selectedendtime = '09:00 PM';
-  String selectedbreaktime = '01:00 PM - 02:00 PM';
-  final TextEditingController feecontroller = TextEditingController(text: '500');
-
-  final List<String> timeslots = [
-    '08:00 AM',
-    '09:00 AM',
-    '10:00 AM',
-    '11:00 AM',
-    '12:00 PM',
-    '01:00 PM',
-    '02:00 PM',
-    '03:00 PM',
-    '04:00 PM',
-    '05:00 PM',
-    '06:00 PM',
-    '07:00 PM',
-    '08:00 PM',
-    '09:00 PM',
-    '10:00 PM',
+  static const List<String> days = [
+    'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY' // keep this order
   ];
 
-  final List<String> breakoptions = [
-    'None',
-    '01:00 PM - 02:00 PM',
-    '02:00 PM - 03:00 PM',
-  ];
+  final GlobalKey<AsyncViewState<List>> _view = GlobalKey();
 
-  List<slotitem> slots = [];
-
-  @override
-  void initState() {
-    super.initState();
-    generateslots();
+  Future<List> _load() async {
+    final me = await ApiService.get('doctors/profile'); // 404 when the profile is not created yet
+    return await ApiService.get('doctors/${me['publicId']}/availability') as List;
   }
 
-  @override
-  void dispose() {
-    feecontroller.dispose();
-    super.dispose();
-  }
+  /// TimeOfDay -> "09:00:00" (the format the backend expects)
+  String _apiTime(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00';
 
-  int parsetominutes(String timestr) {
-    DateFormat format = DateFormat('hh:mm a');
-    DateTime dt = format.parse(timestr);
-    return dt.hour * 60 + dt.minute;
-  }
-
-  String formattimeminutes(int totalminutes) {
-    int hour = (totalminutes ~/ 60) % 24;
-    int minute = totalminutes % 60;
-    String period = hour >= 12 ? 'PM' : 'AM';
-    int formattedhour = hour % 12;
-    if (formattedhour == 0) formattedhour = 12;
-    return '${formattedhour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')} $period';
-  }
-
-  void generateslots() {
-    int startminutes = parsetominutes(selectedstarttime);
-    int endminutes = parsetominutes(selectedendtime);
-
-    int breakstart = -1;
-    int breakend = -1;
-
-    if (selectedbreaktime == '01:00 PM - 02:00 PM') {
-      breakstart = 13 * 60;
-      breakend = 14 * 60;
-    } else if (selectedbreaktime == '02:00 PM - 03:00 PM') {
-      breakstart = 14 * 60;
-      breakend = 15 * 60;
+  /// Runs one API call, shows the backend's message when it refuses, then reloads the list.
+  Future<void> _run(Future<dynamic> Function() call, String done) async {
+    try {
+      await call();
+      if (mounted) showMessage(context, done);
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
     }
-
-    List<slotitem> newslots = [];
-
-    if (startminutes < endminutes) {
-      int current = startminutes;
-      while (current + 30 <= endminutes) {
-        String slotlabel = '${formattimeminutes(current)} - ${formattimeminutes(current + 30)}';
-        bool isbreak = (breakstart != -1 && current >= breakstart && current < breakend);
-
-        newslots.add(
-          slotitem(
-            label: slotlabel,
-            isbreak: isbreak,
-            isavailable: !isbreak,
-          ),
-        );
-        current += 30;
-      }
-    }
-
-    setState(() {
-      slots = newslots;
-    });
+    _view.currentState?.reload();
   }
 
-  void pickdate() async {
-    DateTime now = DateTime.now();
-    DateTime? picked = await showDatePicker(
+  Future<void> _add(String day) async {
+    final TimeOfDay? start = await showTimePicker(
       context: context,
-      initialDate: selecteddate ?? now,
-      firstDate: now,
-      lastDate: DateTime(now.year + 2),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Colors.black,
-              onPrimary: Colors.white,
-              onSurface: Colors.black,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      initialTime: const TimeOfDay(hour: 9, minute: 0),
+      helpText: 'START TIME (${day.substring(0, 3)})',
     );
-
-    if (picked != null) {
-      setState(() {
-        selecteddate = picked;
-      });
-    }
-  }
-
-  void showslotpopup(int index) {
-    slotitem item = slots[index];
-    bool tempavailable = item.isavailable;
-    bool tempbreak = item.isbreak;
-
-    showModalBottomSheet(
+    if (start == null || !mounted) return;
+    final TimeOfDay? end = await showTimePicker(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setmodalstate) {
-            return Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Configure Slot',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blueAccent,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.label,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: Colors.lightBlue[400],
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Divider(height: 24),
-                  SwitchListTile(
-                    activeColor: Colors.blue,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Available for booking'),
-                    value: tempavailable,
-                    onChanged: (val) {
-                      setmodalstate(() {
-                        tempavailable = val;
-                        if (!tempavailable) {
-                          tempbreak = false;
-                        }
-                      });
-                    },
-                  ),
-                  SwitchListTile(
-                    activeColor: Colors.orange,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Mark as Break Time'),
-                    value: tempbreak,
-                    onChanged: tempavailable
-                        ? (val) {
-                      setmodalstate(() {
-                        tempbreak = val;
-                      });
-                    }
-                    : null,
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          item.isavailable = tempavailable;
-                          item.isbreak = tempavailable ? tempbreak : false;
-                        });
-                        Navigator.pop(context);
-                      },
-                      child: const Text('Save Slot'),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      initialTime: TimeOfDay(hour: (start.hour + 4).clamp(0, 23), minute: start.minute),
+      helpText: 'END TIME (${day.substring(0, 3)})',
+    );
+    if (end == null) return;
+
+    await _run(
+      () => ApiService.post('doctors/availability', {
+        'dayOfWeek': day,
+        'startTime': _apiTime(start),
+        'endTime': _apiTime(end),
+      }),
+      'Time added',
     );
   }
 
-  InputDecoration dropdowninputdecoration() {
-    return InputDecoration(
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.lightBlue[100]!),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.lightBlue[100]!),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.lightBlue[400]!),
-      ),
+  Future<void> _toggle(Map<String, dynamic> range, bool on) async {
+    await _run(
+      () => ApiService.put('doctors/availability/${range['publicId']}', {
+        'dayOfWeek': range['dayOfWeek'],
+        'startTime': range['startTime'],
+        'endTime': range['endTime'],
+        'available': on,
+      }),
+      on ? 'Switched on' : 'Switched off',
     );
+  }
+
+  Future<void> _delete(Map<String, dynamic> range) async {
+    final ok = await confirm(context, 'Remove this time?',
+        '${range['dayOfWeek']} ${formatTime(range['startTime'])} - ${formatTime(range['endTime'])}');
+    if (!ok) return;
+    await _run(() => ApiService.delete('doctors/availability/${range['publicId']}'), 'Time removed');
   }
 
   @override
   Widget build(BuildContext context) {
-    String datetext = selecteddate == null
-        ? 'Select date'
-        : DateFormat('dd MMM yyyy').format(selecteddate!);
-
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.lightBlue,
-        automaticallyImplyLeading: false,
-        elevation: 0,
-        title: const Text(
-          'Add Schedule',
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: 25,
-          ),
-        ),
+      backgroundColor: colors.background,
+      appBar: AppBar(title: const Text('My Weekly Schedule')),
+      body: AsyncView<List>(
+        key: _view,
+        load: _load,
+        builder: (context, list) {
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text(
+                'Patients can book 30-minute slots inside these times. '
+                'Times are in India time (IST).',
+                style: TextStyle(color: colors.secondaryText),
+              ),
+              const SizedBox(height: 12),
+              for (final day in days) _dayCard(day, list.where((r) => r['dayOfWeek'] == day).toList()),
+            ],
+          );
+        },
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Select Date',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: pickdate,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.lightBlue[100]!),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      datetext,
-                      style: const TextStyle(fontSize: 15, color: Colors.blue),
-                    ),
-                    const Icon(Icons.calendar_today_outlined, color: Colors.blue, size: 20),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Start Time',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue),
-                      ),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        value: selectedstarttime,
-                        decoration: dropdowninputdecoration(),
-                        icon: const Icon(Icons.keyboard_arrow_down, color: Colors.blue),
-                        items: timeslots.map((time) {
-                          return DropdownMenuItem<String>(
-                            value: time,
-                            child: Text(time, style: const TextStyle(fontSize: 14, color: Colors.blue)),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() {
-                              selectedstarttime = val;
-                            });
-                            generateslots();
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'End Time',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue),
-                      ),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        value: selectedendtime,
-                        decoration: dropdowninputdecoration(),
-                        icon: const Icon(Icons.keyboard_arrow_down, color: Colors.blue),
-                        items: timeslots.map((time) {
-                          return DropdownMenuItem<String>(
-                            value: time,
-                            child: Text(time, style: const TextStyle(fontSize: 14, color: Colors.blue)),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() {
-                              selectedendtime = val;
-                            });
-                            generateslots();
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Break Time (Optional)',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              value: selectedbreaktime,
-              decoration: dropdowninputdecoration(),
-              icon: const Icon(Icons.keyboard_arrow_down, color: Colors.blue),
-              items: breakoptions.map((option) {
-                return DropdownMenuItem<String>(
-                  value: option,
-                  child: Text(option, style: const TextStyle(fontSize: 14, color: Colors.blue)),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  setState(() {
-                    selectedbreaktime = val;
-                  });
-                  generateslots();
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Consultation Fee (₹)',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: feecontroller,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: Colors.lightBlue[100]!),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: Colors.lightBlue[100]!),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: Colors.lightBlue[400]!),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Schedule Slots',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.blue),
-                ),
-                TextButton.icon(
-                  onPressed: generateslots,
-                  icon: const Icon(Icons.refresh, size: 16, color: Colors.blue),
-                  label: const Text('Reset Slots', style: TextStyle(color: Colors.blue, fontSize: 13)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: List.generate(slots.length, (index) {
-                slotitem item = slots[index];
-                Color chipbgcolor = Colors.white;
-                Color chipbordercolor = Colors.lightBlue[100]!;
-                Color textcolor = Colors.blue;
+    );
+  }
 
-                if (!item.isavailable) {
-                  chipbgcolor = Colors.grey.shade200;
-                  chipbordercolor = Colors.grey.shade300;
-                  textcolor = Colors.grey;
-                } else if (item.isbreak) {
-                  chipbgcolor = const Color(0xFFFFF3E0);
-                  chipbordercolor = Colors.orange.shade300;
-                  textcolor = Colors.deepOrange;
-                }
-
-                return InkWell(
-                  onTap: () {
-                    showslotpopup(index);
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: chipbgcolor,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: chipbordercolor),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          item.isbreak ? Icons.free_breakfast : Icons.schedule,
-                          size: 14,
-                          color: textcolor,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: textcolor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+  Widget _dayCard(String day, List ranges) {
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text('${day[0]}${day.substring(1).toLowerCase()}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
-            const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.lightBlue[400],
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Schedule Saved Successfully!'),
-                      backgroundColor: Colors.blue,
-                    ),
-                  );
-                },
-                child: const Text(
-                  'Save Schedule',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+            TextButton.icon(
+              onPressed: () => _add(day),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add time'),
+            ),
+          ]),
+          if (ranges.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 6),
+              child: Text('Not available', style: TextStyle(color: colors.secondaryText)),
+            ),
+          for (final r in ranges)
+            Row(children: [
+              const Icon(Icons.schedule, size: 18, color: colors.lightBlue700),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${formatTime(r['startTime'])} - ${formatTime(r['endTime'])}')),
+              Switch(
+                value: r['available'] == true,
+                activeThumbColor: colors.lightBlue700,
+                onChanged: (on) => _toggle(Map<String, dynamic>.from(r), on),
               ),
-            ),
-          ],
-        ),
+              IconButton(
+                tooltip: 'Remove',
+                icon: const Icon(Icons.delete_outline, color: colors.error),
+                onPressed: () => _delete(Map<String, dynamic>.from(r)),
+              ),
+            ]),
+        ],
       ),
     );
   }

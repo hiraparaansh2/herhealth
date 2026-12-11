@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/loginscreen.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
+import 'package:herhealth/services/session.dart';
 
 class logout extends StatelessWidget {
-  const logout({super.key});
+  /// Called when the user taps Cancel (the profile drawer goes back to "Profile").
+  final VoidCallback? onCancel;
+
+  const logout({super.key, this.onCancel});
 
   Future<void> _handleLogout(BuildContext context) async {
     try {
-      // 1. Clear SharedPreferences session
-      await SharedPrefsHelper.clearSession();
-      
-      // 2. Sign out from Firebase Auth
-      await FirebaseAuth.instance.signOut();
+      // Forget the saved session and sign out from Firebase
+      await Session.logout();
       
       // 3. Navigate back to Login Screen
       if (context.mounted) {
@@ -89,7 +88,11 @@ class logout extends StatelessWidget {
                           ),
                         ),
                         onPressed: () {
-                          Navigator.pop(context); // Go back if user cancels
+                          if (onCancel != null) {
+                            onCancel!();
+                          } else {
+                            Navigator.maybePop(context);
+                          }
                         },
                         child: const Text(
                           'Cancel',

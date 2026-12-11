@@ -49,6 +49,10 @@ dependencies:
   dio: ^5.11.1
   provider: ^6.1.5+1
   google_fonts: ^8.2.1
+  stomp_dart_client: ^3.0.1
+  url_launcher: ^6.3.3
+  geolocator: ^14.2.0
+  firebase_messaging: ^16.7.1
 
 dev_dependencies:
   flutter_test:

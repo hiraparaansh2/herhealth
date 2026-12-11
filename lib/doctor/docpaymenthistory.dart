@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:herhealth/shared/payment_list.dart';
 
-class docpaymenthistory extends StatefulWidget {
+/// Profile drawer: payments received and total earnings.
+class docpaymenthistory extends StatelessWidget {
   const docpaymenthistory({super.key});
 
   @override
-  State<docpaymenthistory> createState() => _docpaymenthistoryState();
-}
-
-class _docpaymenthistoryState extends State<docpaymenthistory> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold();
-  }
+  Widget build(BuildContext context) => const PaymentListScreen(showAppBar: false);
 }

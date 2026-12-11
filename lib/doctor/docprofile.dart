@@ -8,7 +8,7 @@ import 'package:herhealth/doctor/docpaymenthistory.dart';
 import 'package:herhealth/doctor/docprofiledetails.dart';
 import 'package:herhealth/doctor/docrescheduleappointments.dart';
 import 'package:herhealth/doctor/docviewcomplains.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; // Import SharedPrefsHelper
+import 'package:herhealth/services/session.dart';
 
 class docprofile extends StatefulWidget {
   const docprofile({super.key});
@@ -19,33 +19,15 @@ class docprofile extends StatefulWidget {
 
 class _docprofileState extends State<docprofile> {
   int selectedMenu = 1;
-  String _doctorName = 'Loading...';
-  String _doctorEmail = 'Loading...';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadDoctorData();
-  }
-
-  Future<void> _loadDoctorData() async {
-    String? name = await SharedPrefsHelper.getFullName();
-    String? email = await SharedPrefsHelper.getEmail();
-    
-    if (mounted) {
-      setState(() {
-        _doctorName = name ?? 'Doctor Name';
-        _doctorEmail = email ?? 'doctor@gmail.com';
-      });
-    }
-  }
+  String get _doctorName => Session.name.isEmpty ? 'Doctor' : 'Dr. ${Session.name}';
+  String get _doctorEmail => Session.email;
 
   final List<Map<String, dynamic>> menus = [
     {'title': 'Profile', 'icon': Icons.person, 'index': 1},
     {'title': 'Appointment History', 'icon': Icons.calendar_month, 'index': 2},
     {'title': 'Payment History', 'icon': Icons.payment_outlined, 'index': 3},
-    {'title': 'Reschedule Appointments', 'icon': Icons.calendar_month, 'index': 4,},
-    {'title': 'View Complains', 'icon': Icons.feedback, 'index': 5},
+    {'title': 'Reschedule Requests', 'icon': Icons.calendar_month, 'index': 4,},
+    {'title': 'Complaints', 'icon': Icons.feedback, 'index': 5},
     {'title': 'About Us', 'icon': Icons.info, 'index': 6},
     {'title': 'Contact Us', 'icon': Icons.contact_mail, 'index': 7},
     {'title': 'FAQ', 'icon': Icons.question_mark, 'index': 8},
@@ -79,7 +61,7 @@ class _docprofileState extends State<docprofile> {
         return const docfaq();
 
       case 9:
-        return const doclogout();
+        return doclogout(onCancel: () => setState(() => selectedMenu = 1));
 
       default:
         return const docprofiledetails();

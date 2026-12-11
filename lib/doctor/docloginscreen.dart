@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docforgotpassword.dart';
 import 'package:herhealth/doctor/dochomepage.dart';
 import 'package:herhealth/doctor/docregisterscreen.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart';
-import 'package:herhealth/services/api_service.dart'; // Import API Service
+import 'package:herhealth/services/session.dart';
+import 'package:herhealth/services/api_service.dart';
 
 class docloginscreen extends StatefulWidget {
   final String? initialEmail;
@@ -57,55 +56,15 @@ class docloginscreenState extends State<docloginscreen> {
     });
 
     try {
-      // 1. Firebase Login
-      UserCredential userCredential = await _auth.signInWithEmailAndPassword(
+      // Step 1: Firebase checks the email and password
+      await _auth.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
 
-      // Generating Firebase ID Token and printing to console (Server Log)
-      if (userCredential.user != null) {
-        String? idToken = await userCredential.user!.getIdToken();
-        
-        // Print the token to the server log (Console)
-        debugPrint("==================================================");
-        debugPrint("FIREBASE AUTH TOKEN GENERATED (DOCTOR LOGIN):");
-        debugPrint(idToken);
-        debugPrint("==================================================");
-        
-        // Authenticate with Custom Backend API (if present)
-        try {
-          // This call will fail silently if API service is removed, 
-          // but token is safely generated above.
-        } catch (apiError) {
-          // Ignored
-        }
-      }
-
-      // We need the doctor's full name from Firebase Realtime Database since login only returns uid and email
-      String fullName = "Doctor Name"; // Default fallback
-      String phone = ""; // Default fallback
-      if (userCredential.user != null) {
-        try {
-          final snapshot = await FirebaseDatabase.instance.ref().child('doctorregister').child(userCredential.user!.uid).get();
-          if (snapshot.exists) {
-             final data = snapshot.value as Map<dynamic, dynamic>;
-             fullName = data['fullName'] ?? "Doctor Name";
-             phone = data['phone'] ?? "";
-          }
-        } catch (e) {
-          debugPrint("Failed to fetch user details during login: $e");
-        }
-      
-        // 2. Save Session locally with Full Name included
-        await SharedPrefsHelper.saveUserSession(
-          uid: userCredential.user!.uid,
-          email: _emailController.text.trim(),
-          fullName: fullName,
-          phone: phone,
-          role: 'doctor',
-        );
-      }
+      // Step 2: the backend checks the Firebase token and the role.
+      // Only an account registered as DOCTOR gets in here.
+      await Session.loginToBackend(expectedRole: 'DOCTOR');
 
       if (!mounted) return;
 
@@ -122,6 +81,18 @@ class docloginscreenState extends State<docloginscreen> {
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(errorMessage), backgroundColor: Colors.red),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Something went wrong. Please try again.'), backgroundColor: Colors.red),
         );
       }
     } finally {

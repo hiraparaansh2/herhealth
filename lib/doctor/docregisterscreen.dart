@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docloginscreen.dart';
+import 'package:herhealth/doctor/dochomepage.dart';
+import 'package:herhealth/services/session.dart';
 import 'package:herhealth/doctor/docterms.dart';
-import 'package:herhealth/services/api_service.dart'; // Import API Service
+import 'package:herhealth/services/api_service.dart';
 
 class docregistrationscreen extends StatefulWidget {
   const docregistrationscreen({super.key});
@@ -22,7 +23,6 @@ class _docregistrationscreenState extends State<docregistrationscreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
-  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref().child('doctorregister');
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   bool _isPasswordVisible = false;
@@ -60,49 +60,35 @@ class _docregistrationscreenState extends State<docregistrationscreen> {
     });
 
     try {
-      // 3. Register with Firebase Auth
+      // 3. Create the login in Firebase (the password is stored only there)
       UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
+      await userCredential.user?.updateDisplayName(_fullNameController.text.trim());
 
-      String uid = userCredential.user!.uid;
-      String? idToken = await userCredential.user!.getIdToken();
+      // 4. Create the doctor (role DOCTOR) in MySQL through the backend.
+      //    The doctor profile starts as PENDING until an admin verifies it.
+      await Session.loginToBackend(
+        expectedRole: 'DOCTOR',
+        name: _fullNameController.text.trim(),
+        phone: _phoneController.text.trim(),
+      );
 
-      // 4. Save data to Custom Backend (MySQL via Spring Boot)
-      if (idToken != null) {
-        try {
-          await ApiService.postRequest('auth/firebase', {
-            'idToken': idToken,
-            'role': 'DOCTOR',
-            'name': _fullNameController.text.trim(),
-          });
-        } catch (apiError) {
-          debugPrint("Backend API Error: $apiError");
-        }
-      }
-
-      // 5. Save data to Firebase Realtime Database
-      await _dbRef.child(uid).set({
-        'fullName': _fullNameController.text.trim(),
-        'email': _emailController.text.trim(),
-        'phone': _phoneController.text.trim(),
-        'role': 'doctor',
-        'createdAt': DateTime.now().toIso8601String(),
-      });
-      
       if (!mounted) return;
 
-      // 5. Navigate to Doctor Login Screen with credentials
-      Navigator.pushReplacement(
+      // 5. Go to the doctor dashboard (it asks the doctor to complete the profile)
+      Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (context) => docloginscreen(
-            initialEmail: _emailController.text.trim(),
-            initialPassword: _passwordController.text.trim(),
-          ),
-        ),
+        MaterialPageRoute(builder: (context) => const dochomepage()),
+        (route) => false,
       );
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        );
+      }
     } on FirebaseAuthException catch (e) {
       if (mounted) {
         String errorMessage = 'Registration failed. Please try again.';

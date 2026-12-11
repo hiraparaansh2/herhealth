@@ -1,13 +1,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/forgotpassword.dart';
 import 'package:herhealth/patient/homepage.dart';
 import 'package:herhealth/patient/registrationscreen.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart'; 
-import 'package:herhealth/services/api_service.dart'; // Import API Service
+import 'package:herhealth/services/session.dart';
+import 'package:herhealth/services/api_service.dart';
 
 class loginscreen extends StatefulWidget {
   final String? initialEmail;
@@ -34,8 +33,6 @@ class loginscreenState extends State<loginscreen> {
   bool isPasswordVisible = false;
   bool isLoading = false;
 
-  final String adminEmail = 'admin@gmail.com';
-  final String adminPassword = '123456';
 
   @override
   void initState() {
@@ -82,72 +79,12 @@ class loginscreenState extends State<loginscreen> {
     });
 
     try {
-      if (email == adminEmail && password == adminPassword) {
-        if (!mounted) return;
-        
-        // Save admin session using Shared Preferences
-        await SharedPrefsHelper.saveUserSession(
-          uid: 'admin_uid',
-          email: adminEmail,
-          role: 'admin',
-        );
+      // Step 1: Firebase checks the email and password
+      await auth.signInWithEmailAndPassword(email: email, password: password);
 
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const homepage(),
-          ),
-        );
-
-        return;
-      }
-
-      UserCredential userCredential = await auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      // Generating Firebase ID Token and printing to console (Server Log)
-      if (userCredential.user != null) {
-        String? idToken = await userCredential.user!.getIdToken();
-        
-        // Print the token to the server log (Console)
-        debugPrint("==================================================");
-        debugPrint("FIREBASE AUTH TOKEN GENERATED (LOGIN):");
-        debugPrint(idToken);
-        debugPrint("==================================================");
-        
-        // Authenticate with Custom Backend API (if present)
-        try {
-          // This call will fail silently if API service is removed, 
-          // but token is safely generated above.
-        } catch (apiError) {
-          // Ignored
-        }
-      }
-
-      String fullName = "Patient Name";
-      String phone = "";
-      if (userCredential.user != null) {
-        try {
-          final snapshot = await FirebaseDatabase.instance.ref().child('patientregister').child(userCredential.user!.uid).get();
-          if (snapshot.exists) {
-            final data = snapshot.value as Map<dynamic, dynamic>;
-            fullName = data['fullName'] ?? "Patient Name";
-            phone = data['phone'] ?? "";
-          }
-        } catch (e) {
-          debugPrint("Failed to fetch user details during login: $e");
-        }
-
-        await SharedPrefsHelper.saveUserSession(
-          uid: userCredential.user!.uid,
-          email: email,
-          fullName: fullName,
-          phone: phone,
-          role: 'patient',
-        );
-      }
+      // Step 2: the backend checks the Firebase token, finds the user in MySQL and
+      // tells us the role. A doctor or admin account is refused here.
+      await Session.loginToBackend(expectedRole: 'USER');
 
       if (!mounted) return;
       
@@ -194,6 +131,8 @@ class loginscreenState extends State<loginscreen> {
 
         showMessage(message);
       }
+    } on ApiException catch (e) {
+      if (mounted) showMessage(e.message);
     } catch (e) {
       if (mounted) showMessage('Something went wrong. Please try again.');
     } finally {

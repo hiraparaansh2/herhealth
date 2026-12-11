@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/doconbordingscreen.dart';
 import 'package:herhealth/doctor/dochomepage.dart';
-import 'package:herhealth/utils/shared_prefs_helper.dart';
+import 'package:herhealth/services/session.dart';
 
 class docsplashscreen extends StatefulWidget {
   const docsplashscreen({super.key});
@@ -23,7 +23,8 @@ class _docsplashscreenState extends State<docsplashscreen> {
 
     if (!mounted) return;
 
-    bool isLoggedIn = await SharedPrefsHelper.isLoggedIn();
+    // Only a logged-in DOCTOR may enter the doctor home (the role comes from the backend)
+    bool isLoggedIn = Session.isDoctor;
     
     if (!mounted) return;
     
@@ -72,7 +73,7 @@ class _docsplashscreenState extends State<docsplashscreen> {
 
               const SizedBox(height: 28),
               Text(
-                "DocHealth",
+                "HerHealth",
                 style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.bold,

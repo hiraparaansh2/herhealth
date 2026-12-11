@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:herhealth/colors.dart';
+import 'package:herhealth/shared/prescription_view.dart';
 
-class prescriptions extends StatefulWidget {
-  const prescriptions({super.key});
+/// Prescriptions the patient received from doctors (shared/prescription_view.dart).
+class prescriptions extends StatelessWidget {
+  final bool showBack;
 
-  @override
-  State<prescriptions> createState() => _prescriptionsState();
-}
+  const prescriptions({super.key, this.showBack = true});
 
-class _prescriptionsState extends State<prescriptions> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-      ),
-    );
+    return PrescriptionListScreen(showBack: showBack);
   }
 }
