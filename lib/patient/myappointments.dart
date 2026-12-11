@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:herhealth/patient/appointments.dart';
+import 'package:herhealth/colors.dart';
 import 'package:intl/intl.dart';
 import 'package:herhealth/services/api_service.dart'; // Import API Service
 
-/// Opened from the profile menu: the same appointment list, with a back button.
-class myappointments extends StatelessWidget {
+class myappointments extends StatefulWidget {
   const myappointments({super.key});
 
   @override
@@ -353,5 +352,4 @@ class _myappointmentsState extends State<myappointments> {
       ),
     );
   }
-  Widget build(BuildContext context) => const appointments(showBack: true);
 }

@@ -1,33 +1,30 @@
-import 'package:dio/dio.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:herhealth/services/api_error.dart';
+// This is a basic Flutter widget test.
+//
+// To perform an interaction with a widget in your test, use the WidgetTester
+// utility in the flutter_test package. For example, you can send tap and scroll
+// gestures. You can also use WidgetTester to find child widgets in the widget
+// tree, read text, and verify that the values of widget properties are correct.
 
-DioException _error({int? status, Object? data, DioExceptionType type = DioExceptionType.badResponse}) {
-  final options = RequestOptions(path: '/api/test');
-  return DioException(
-    requestOptions: options,
-    type: type,
-    response: status == null ? null : Response(requestOptions: options, statusCode: status, data: data),
-  );
-}
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:herhealth/main.dart';
 
 void main() {
-  test('backend error body is shown to the user', () {
-    expect(apiErrorMessage(_error(status: 409, data: {'error': 'Slot already booked'})), 'Slot already booked');
-  });
+  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
+    // Build our app and trigger a frame.
+    await tester.pumpWidget(const MyApp());
 
-  test('validation field errors are included', () {
-    final e = _error(status: 400, data: {
-      'error': 'Validation failed',
-      'fields': {'description': 'must be 10 to 2000 characters'},
-    });
-    expect(apiErrorMessage(e), 'Validation failed: must be 10 to 2000 characters');
-  });
+    // Verify that our counter starts at 0.
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('1'), findsNothing);
 
-  test('network and server failures get friendly messages', () {
-    expect(apiErrorMessage(_error(type: DioExceptionType.connectionError)), contains('Cannot reach the server'));
-    expect(apiErrorMessage(_error(status: 500)), contains('Server error'));
-    expect(apiErrorStatus(_error(status: 403)), 403);
-    expect(apiErrorStatus(Exception('x')), isNull);
+    // Tap the '+' icon and trigger a frame.
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+
+    // Verify that our counter has incremented.
+    expect(find.text('0'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
   });
 }

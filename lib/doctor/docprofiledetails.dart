@@ -245,10 +245,9 @@ class docprofiledetailsstate extends State<docprofiledetails> {
         'createdAt': ServerValue.timestamp,
       };
 
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
-      // Keyed by uid so database rules can limit each profile to its owner.
-      await FirebaseDatabase.instance.ref().child('doctorprofile').child(uid).set(doctorPayload);
+      final DatabaseReference dbRef =
+      FirebaseDatabase.instance.ref().child('doctorprofile');
+      await dbRef.push().set(doctorPayload);
 
       if (!mounted) return;
 

@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:herhealth/patient/finddoctors.dart';
-
-/// "Doctor" tab of the patient home: the doctor search list, without a back button.
-class doctor extends StatelessWidget {
+import 'package:herhealth/colors.dart';
+class doctor extends StatefulWidget {
   const doctor({super.key});
 
   @override
-  Widget build(BuildContext context) => const finddoctors(showBack: false);
+  State<doctor> createState() => _doctorState();
+}
+
+class _doctorState extends State<doctor> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: Icon(Icons.person),
+        backgroundColor: colors.pink400,
+        automaticallyImplyLeading: false,
+        title: Text("doctor",style: TextStyle(fontSize: 30),),
+      ),
+    );
+  }
 }

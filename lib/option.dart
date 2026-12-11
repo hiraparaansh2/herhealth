@@ -1,10 +1,8 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/doctor/docsplashscreen.dart';
+import 'package:herhealth/patient/loginscreen.dart';
 import 'package:herhealth/patient/splashscreen.dart';
-import 'package:herhealth/services/api_error.dart';
-import 'package:herhealth/services/user_api.dart';
 import 'package:herhealth/utils/shared_prefs_helper.dart';
 
 class option extends StatefulWidget {
@@ -17,74 +15,41 @@ class option extends StatefulWidget {
 class _optionState extends State<option> {
   bool _isLoading = true;
 
-  /// Shown above the role chooser, e.g. why the user was signed out.
-  String? _message;
-
   @override
   void initState() {
     super.initState();
     _checkRoleAndNavigate();
   }
 
-  /// Routes a returning user by the role the BACKEND reports (an admin may have changed it),
-  /// falling back to the saved role only when the backend cannot be reached.
   Future<void> _checkRoleAndNavigate() async {
-    // currentUser is null until Firebase has restored the persisted session; wait for that.
-    final User? user = await FirebaseAuth.instance.authStateChanges().first;
+    bool isLoggedIn = await SharedPrefsHelper.isLoggedIn();
 
-    if (user == null) {
-      // Stale local session without a Firebase sign-in: drop it so splash screens don't skip the login.
-      if (await SharedPrefsHelper.isLoggedIn()) await SharedPrefsHelper.clearSession();
-      _showChooser();
-      return;
-    }
+    if (isLoggedIn) {
+      String? role = await SharedPrefsHelper.getRole();
 
-    String? role;
-    try {
-      final me = await UserApi.me();
-      role = me.role.toLowerCase(); // PATIENT | DOCTOR | ADMIN -> saved-role spelling
-      await SharedPrefsHelper.saveRole(role);
-    } catch (e) {
-      final status = apiErrorStatus(e);
-      if (status == null || status >= 500) {
-        // Backend unreachable or failing: use the role saved at the last login.
-        role = (await SharedPrefsHelper.isLoggedIn()) ? await SharedPrefsHelper.getRole() : null;
-      } else {
-        // 403 suspended, 404 no backend account, 401 session no longer valid, ...:
-        // sign out and let the user log in again (the login flow creates/refreshes the account).
-        await FirebaseAuth.instance.signOut();
-        await SharedPrefsHelper.clearSession();
-        _showChooser(status == 403 ? apiErrorMessage(e) : 'Please log in again.');
+      if (!mounted) return;
+
+      if (role == 'doctor') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const docsplashscreen()),
+        );
+        return;
+      } else if (role == 'patient' || role == 'admin') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const splashscreen()),
+        );
         return;
       }
     }
 
-    if (!mounted) return;
-    if (role == 'admin') {
-      // Admins use the separate admin panel app.
-      await FirebaseAuth.instance.signOut();
-      await SharedPrefsHelper.clearSession();
-      _showChooser('Admin accounts sign in to the HerHealth admin panel, not the app.');
-      return;
+    // If not logged in, stop loading and show the options
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
     }
-    final Widget? next = switch (role) {
-      'doctor' => const docsplashscreen(),
-      'patient' => const splashscreen(),
-      _ => null,
-    };
-    if (next == null) {
-      _showChooser();
-      return;
-    }
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => next));
-  }
-
-  void _showChooser([String? message]) {
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _message = message;
-    });
   }
 
   @override
@@ -157,7 +122,7 @@ class _optionState extends State<option> {
               const SizedBox(height: 8),
 
               const Text(
-                "Login as a Doctor or Patient to continue\n(Admins: use either login)",
+                "Login as a Doctor or Patient to continue",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14, // Reduced from 16
@@ -166,30 +131,6 @@ class _optionState extends State<option> {
               ),
 
               const SizedBox(height: 40),
-
-              if (_message != null)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 20),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFEBEE),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE57373)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.info_outline, color: Color(0xFFC62828)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _message!,
-                          style: const TextStyle(color: Color(0xFFC62828), fontSize: 15),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
 
               const Align(
                 alignment: Alignment.centerLeft,

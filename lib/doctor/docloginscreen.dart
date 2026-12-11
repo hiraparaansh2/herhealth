@@ -7,7 +7,6 @@ import 'package:herhealth/doctor/dochomepage.dart';
 import 'package:herhealth/doctor/docregisterscreen.dart';
 import 'package:herhealth/utils/shared_prefs_helper.dart';
 import 'package:herhealth/services/api_service.dart'; // Import API Service
-import 'package:herhealth/services/session.dart';
 
 class docloginscreen extends StatefulWidget {
   final String? initialEmail;
@@ -86,13 +85,10 @@ class docloginscreenState extends State<docloginscreen> {
       // We need the doctor's full name from Firebase Realtime Database since login only returns uid and email
       String fullName = "Doctor Name"; // Default fallback
       String phone = ""; // Default fallback
-      // Only users who registered through the doctor sign-up have a doctorregister entry.
-      bool registeredAsDoctor = false;
       if (userCredential.user != null) {
         try {
           final snapshot = await FirebaseDatabase.instance.ref().child('doctorregister').child(userCredential.user!.uid).get();
           if (snapshot.exists) {
-             registeredAsDoctor = true;
              final data = snapshot.value as Map<dynamic, dynamic>;
              fullName = data['fullName'] ?? "Doctor Name";
              phone = data['phone'] ?? "";
@@ -101,44 +97,11 @@ class docloginscreenState extends State<docloginscreen> {
           debugPrint("Failed to fetch user details during login: $e");
         }
       
-        // 2. Register / refresh this user in the backend and get their real role
-        // A first login here creates a DOCTOR account only for users who registered as a doctor;
-        // anyone else (e.g. a patient using the wrong login) must already have a backend account.
-        final backendUser = await Session.syncAfterLogin(
-          role: 'DOCTOR',
-          name: fullName,
-          phone: phone,
-          allowCreate: registeredAsDoctor,
-          notRegisteredMessage: 'This account is not registered as a doctor. Please use the patient login.',
-        );
-
-        if (backendUser?.role == 'PATIENT') {
-          await _auth.signOut();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('This account is registered as a patient. Please use the patient login.'),
-              backgroundColor: Colors.red,
-            ));
-          }
-          return;
-        }
-
-        if (backendUser?.role == 'ADMIN') {
-          await _auth.signOut();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Admin accounts sign in to the HerHealth admin panel, not the app.'),
-              backgroundColor: Colors.red,
-            ));
-          }
-          return;
-        }
-
-        // 3. Save Session locally with Full Name included
+        // 2. Save Session locally with Full Name included
         await SharedPrefsHelper.saveUserSession(
           uid: userCredential.user!.uid,
           email: _emailController.text.trim(),
-          fullName: backendUser?.name ?? fullName,
+          fullName: fullName,
           phone: phone,
           role: 'doctor',
         );
@@ -159,18 +122,6 @@ class docloginscreenState extends State<docloginscreen> {
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(errorMessage), backgroundColor: Colors.red),
-        );
-      }
-    } on LoginFailed catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Something went wrong. Please try again.'), backgroundColor: Colors.red),
         );
       }
     } finally {

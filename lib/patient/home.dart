@@ -43,7 +43,7 @@ class _homeState extends State<home> {
     {
       'title': 'Appointments',
       'icon': Icons.calendar_month,
-      'screen': const appointments(showBack: true),
+      'screen': appointments(),
     },
     {
       'title': 'Prescriptions',
@@ -177,7 +177,7 @@ class _homeState extends State<home> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const appointments(showBack: true),
+                            builder: (context) => appointments(),
                           ),
                         );
                       },

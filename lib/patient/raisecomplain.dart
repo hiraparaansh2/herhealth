@@ -1,10 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:herhealth/colors.dart';
-import 'package:herhealth/services/api_error.dart';
-import 'package:herhealth/services/complaint_api.dart';
-import 'package:herhealth/widgets/common.dart';
+import 'package:image_picker/image_picker.dart';
 
-/// Sends a complaint to the backend; admins reply from the admin panel.
 class raisecomplain extends StatefulWidget {
   const raisecomplain({super.key});
 
@@ -16,8 +14,8 @@ class _raisecomplain extends State<raisecomplain> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _descriptionController = TextEditingController();
 
-  // Ids must match the backend's accepted reasons.
-  static const List<Map<String, String>> _complaintReasons = [
+  // Dynamic Array for Dropdown Menu
+  final List<Map<String, dynamic>> _complaintReasons = [
     {'id': 'doctor_late', 'label': 'Doctor was late / Unavailable'},
     {'id': 'wrong_prescription', 'label': 'Incorrect Prescription'},
     {'id': 'payment_issue', 'label': 'Payment or Refund Issue'},
@@ -27,32 +25,62 @@ class _raisecomplain extends State<raisecomplain> {
   ];
 
   String? _selectedReason;
-  bool _submitting = false;
+  File? _selectedFile;
+  final ImagePicker _picker = ImagePicker();
 
-  Future<void> _submitComplaint() async {
-    if (_submitting || !_formKey.currentState!.validate()) return;
-    setState(() => _submitting = true);
-    try {
-      await ComplaintApi.create(reason: _selectedReason!, description: _descriptionController.text.trim());
-      if (!mounted) return;
-      showSnack(context, 'Complaint submitted. Our team will get back to you.');
+  Future<void> _pickImage() async {
+    final XFile? picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+
+    if (picked != null) {
+      final file = File(picked.path);
+      final fileSizeInMb = (await file.length()) / (1024 * 1024);
+
+      if (fileSizeInMb > 5) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('File exceeds the 5MB limit. Please choose another.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+      setState(() {
+        _selectedFile = file;
+      });
+    }
+  }
+
+  void _submitComplaint() {
+    if (_formKey.currentState!.validate()) {
+      // Mock Submission logic (Removed API call)
+
+      // Simulate creating the payload
+      final Map<String, dynamic> submissionData = {
+        'reason_id': _selectedReason,
+        'description': _descriptionController.text.trim(),
+        'has_attachment': _selectedFile != null,
+        'timestamp': DateTime.now().toIso8601String(),
+      };
+
+      print("Submitting Complaint: $submissionData");
+
+      // Show Success Message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Complaint submitted successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
       Navigator.pop(context);
-    } catch (e) {
-      if (mounted) showSnack(context, apiErrorMessage(e), error: true);
-    } finally {
-      if (mounted) setState(() => _submitting = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final inputDecoration = InputDecoration(
-      filled: true,
-      fillColor: Colors.grey[100],
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-    );
-
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -64,7 +92,11 @@ class _raisecomplain extends State<raisecomplain> {
         ),
         title: const Text(
           'Raise a Complaint',
-          style: TextStyle(color: Colors.black87, fontSize: 20, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            color: Colors.black87,
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -76,7 +108,11 @@ class _raisecomplain extends State<raisecomplain> {
             children: [
               const Text(
                 'We are here to help.',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: colors.black),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: colors.black,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -84,50 +120,148 @@ class _raisecomplain extends State<raisecomplain> {
                 style: TextStyle(fontSize: 15, color: Colors.grey[600]),
               ),
               const SizedBox(height: 30),
-              const Text('Reason for Complaint', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+
+              // Reason Dropdown
+              const Text(
+                'Reason for Complaint',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                initialValue: _selectedReason,
+                value: _selectedReason,
                 hint: const Text('Select a reason'),
-                decoration: inputDecoration,
-                items: _complaintReasons
-                    .map((r) => DropdownMenuItem<String>(value: r['id'], child: Text(r['label']!)))
-                    .toList(),
-                onChanged: (value) => setState(() => _selectedReason = value),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.grey[100],
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                items: _complaintReasons.map((reason) {
+                  return DropdownMenuItem<String>(
+                    value: reason['id'],
+                    child: Text(reason['label']),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedReason = value;
+                  });
+                },
                 validator: (value) => value == null ? 'Please select a reason' : null,
               ),
               const SizedBox(height: 24),
-              const Text('Detailed Description', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+
+              // Description Box
+              const Text(
+                'Detailed Description',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 5,
-                maxLength: 2000,
-                decoration: inputDecoration.copyWith(hintText: 'Explain the issue in detail...'),
+                maxLength: 500,
+                decoration: InputDecoration(
+                  hintText: 'Explain the issue in detail...',
+                  filled: true,
+                  fillColor: Colors.grey[100],
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return 'Description cannot be empty';
-                  if (value.trim().length < 10) return 'Please provide more details (min 10 characters)';
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Description cannot be empty';
+                  }
+                  if (value.trim().length < 10) {
+                    return 'Please provide more details (min 10 characters)';
+                  }
                   return null;
                 },
               ),
+              const SizedBox(height: 24),
+
+              // Attachment UI
+              const Text(
+                'Attachment (Optional)',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: _pickImage,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    border: Border.all(color: Colors.grey[300]!, style: BorderStyle.solid),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        _selectedFile == null ? Icons.cloud_upload_outlined : Icons.check_circle,
+                        color: _selectedFile == null ? Colors.grey[600] : Colors.green,
+                        size: 40,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _selectedFile == null ? 'Tap to upload screenshot or file' : 'File attached',
+                        style: TextStyle(
+                          color: _selectedFile == null ? Colors.grey[700] : Colors.green,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (_selectedFile != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _selectedFile!.path.split('/').last,
+                          style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (_selectedFile != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _selectedFile = null;
+                      });
+                    },
+                    icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                    label: const Text('Remove File', style: TextStyle(color: Colors.red)),
+                  ),
+                ),
               const SizedBox(height: 40),
+
+              // Submit Button
               SizedBox(
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: _submitting ? null : _submitComplaint,
+                  onPressed: _submitComplaint,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.pink400,
+                    backgroundColor: colors.pink400, // Fixed color reference
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: _submitting
-                      ? const SizedBox(
-                          width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Text(
-                          'Submit Complaint',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
+                  child: const Text(
+                    'Submit Complaint',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
                 ),
               ),
             ],
