@@ -6,6 +6,7 @@ import 'package:herhealth/doctor/dochomepage.dart';
 import 'package:herhealth/services/session.dart';
 import 'package:herhealth/doctor/docterms.dart';
 import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/utils/validators.dart';
 
 class docregistrationscreen extends StatefulWidget {
   const docregistrationscreen({super.key});
@@ -73,6 +74,7 @@ class _docregistrationscreenState extends State<docregistrationscreen> {
         expectedRole: 'DOCTOR',
         name: _fullNameController.text.trim(),
         phone: _phoneController.text.trim(),
+        newAccount: true,
       );
 
       if (!mounted) return;
@@ -224,9 +226,13 @@ class _docregistrationscreenState extends State<docregistrationscreen> {
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
-                    validator: (val) => val == null || val.trim().isEmpty ? 'Please enter your phone number' : null,
+                    maxLength: 14, // "+91 " and 10 digits
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    // Indian mobile number: 10 digits starting with 6, 7, 8 or 9
+                    validator: validateIndianPhone,
                     decoration: InputDecoration(
-                      hintText: "Phone Number",
+                      counterText: '',
+                      hintText: "Mobile Number (10 digits)",
                       prefixIcon: const Icon(Icons.phone_outlined, color: colors.lightBlue),
                       filled: true,
                       fillColor: Colors.grey[50],

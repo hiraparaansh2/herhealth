@@ -6,6 +6,7 @@ import 'package:herhealth/doctor/dochomepage.dart';
 import 'package:herhealth/doctor/docregisterscreen.dart';
 import 'package:herhealth/services/session.dart';
 import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/services/social_login.dart';
 
 class docloginscreen extends StatefulWidget {
   final String? initialEmail;
@@ -46,6 +47,34 @@ class docloginscreenState extends State<docloginscreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// Google / Facebook login. Step 1 is done by [signIn] (SocialLogin.google or
+  /// SocialLogin.facebook); step 2 is the same backend check as the email login.
+  Future<void> _socialLogin(Future<String?> Function() signIn) async {
+    FocusScope.of(context).unfocus();
+    setState(() => _isLoading = true);
+    try {
+      final String? name = await signIn();
+      await Session.loginToBackend(expectedRole: 'DOCTOR', name: name);
+      if (!mounted) return;
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const dochomepage()));
+    } on SocialLoginCancelled {
+      // the user closed the Google / Facebook window: nothing to show
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Something went wrong. Please try again.'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _loginDoctor() async {
@@ -283,11 +312,7 @@ class docloginscreenState extends State<docloginscreen> {
                           width: double.infinity,
                           height: 50,
                           child: OutlinedButton(
-                            onPressed: () {
-                               ScaffoldMessenger.of(context).showSnackBar(
-                                 const SnackBar(content: Text('Google Sign-In requires native Firebase setup.'))
-                               );
-                            },
+                            onPressed: _isLoading ? null : () => _socialLogin(SocialLogin.google),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.white,
                               side: BorderSide(color: Colors.grey.shade300),
@@ -296,7 +321,7 @@ class docloginscreenState extends State<docloginscreen> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Image.asset('assets/images/google_icon.png', height: 24, width: 24, errorBuilder: (context, error, stackTrace) => const Icon(Icons.g_mobiledata, color: Colors.red, size: 30)),
+                                const Icon(Icons.g_mobiledata, color: Colors.red, size: 30),
                                 const SizedBox(width: 12),
                                 const Text(
                                   "Login with Google",
@@ -312,11 +337,7 @@ class docloginscreenState extends State<docloginscreen> {
                           width: double.infinity,
                           height: 50,
                           child: OutlinedButton(
-                            onPressed: () {
-                               ScaffoldMessenger.of(context).showSnackBar(
-                                 const SnackBar(content: Text('Facebook Sign-In requires native Facebook App setup.'))
-                               );
-                            },
+                            onPressed: _isLoading ? null : () => _socialLogin(SocialLogin.facebook),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: const Color(0xFF1877F2), // Facebook Official Blue
                               side: const BorderSide(color: Color(0xFF1877F2)),

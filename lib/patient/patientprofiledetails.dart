@@ -3,13 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/services/api_service.dart';
 import 'package:herhealth/services/session.dart';
+import 'package:herhealth/utils/validators.dart';
 import 'package:herhealth/widgets/common.dart';
 import 'package:intl/intl.dart';
 
 /// MY PROFILE (patient).
 ///
 /// GET /api/users/me loads the profile, PUT /api/users/me saves it.
-/// Email and phone come from the login (Firebase) and cannot be edited here.
+/// The email comes from the login (Firebase) and cannot be edited here.
+/// The phone number can be changed unless it was verified by a phone (OTP) login.
 class profiledetails extends StatefulWidget {
   const profiledetails({super.key});
 
@@ -25,6 +27,7 @@ class profiledetailsstate extends State<profiledetails> {
   final TextEditingController displayName = TextEditingController();
   final TextEditingController email = TextEditingController();
   final TextEditingController phone = TextEditingController();
+  bool phoneVerified = false; // true = came from a phone (OTP) login and cannot be changed here
   final TextEditingController dob = TextEditingController();
   final TextEditingController emergencynumber = TextEditingController();
 
@@ -62,8 +65,10 @@ class profiledetailsstate extends State<profiledetails> {
       fullname.text = me['name'] ?? '';
       displayName.text = me['displayName'] ?? '';
       email.text = me['email'] ?? '';
-      phone.text = me['phone'] ?? '';
-      emergencynumber.text = me['emergencyContact'] ?? '';
+      // saved as +91XXXXXXXXXX, shown as the 10 digits the user types
+      phone.text = tenDigits(me['phone']);
+      phoneVerified = me['phoneVerified'] == true;
+      emergencynumber.text = tenDigits(me['emergencyContact']);
       bloodGroup = bloodGroups.contains(me['bloodGroup']) ? me['bloodGroup'] : null;
       selectedDate = me['dateOfBirth'] == null ? null : DateTime.tryParse(me['dateOfBirth']);
       dob.text = selectedDate == null ? '' : DateFormat('dd/MM/yyyy').format(selectedDate!);
@@ -106,6 +111,7 @@ class profiledetailsstate extends State<profiledetails> {
         if (selectedDate != null) 'dateOfBirth': DateFormat('yyyy-MM-dd').format(selectedDate!),
         'bloodGroup': bloodGroup ?? '',
         'emergencyContact': emergencynumber.text.trim(),
+        if (!phoneVerified) 'phone': phone.text.trim(),
       });
       await Session.refresh();
       if (mounted) showMessage(context, 'Profile saved');
@@ -184,14 +190,17 @@ class profiledetailsstate extends State<profiledetails> {
               enabled: false,
               decoration: buildDecoration('Email', Icons.email_outlined, enabled: false),
             ),
-            if (phone.text.isNotEmpty) ...[
-              buildInputLabel('Phone'),
-              TextFormField(
-                controller: phone,
-                enabled: false,
-                decoration: buildDecoration('Phone', Icons.phone_outlined, enabled: false),
-              ),
-            ],
+            buildInputLabel(phoneVerified ? 'Mobile number (verified)' : 'Mobile number'),
+            TextFormField(
+              controller: phone,
+              enabled: !phoneVerified,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              decoration: buildDecoration('10-digit mobile number', Icons.phone_outlined, enabled: !phoneVerified)
+                  .copyWith(prefixText: '+91 '),
+              validator: (v) => phoneVerified ? null : validateIndianPhone(v, required: false),
+            ),
             buildInputLabel('Date of birth'),
             TextFormField(
               controller: dob,
@@ -204,13 +213,10 @@ class profiledetailsstate extends State<profiledetails> {
               controller: emergencynumber,
               keyboardType: TextInputType.phone,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-              decoration: buildDecoration('Guardian or relative contact', Icons.emergency_outlined),
-              validator: (v) {
-                final value = (v ?? '').trim();
-                if (value.isEmpty) return null; // optional
-                if (value.length != 10) return 'Enter a valid 10-digit phone number';
-                return null;
-              },
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              decoration: buildDecoration('Guardian or relative contact', Icons.emergency_outlined)
+                  .copyWith(prefixText: '+91 '),
+              validator: (v) => validateIndianPhone(v, required: false), // optional
             ),
             buildInputLabel('Blood group'),
             DropdownButtonFormField<String>(

@@ -73,14 +73,15 @@ class PrescriptionViewScreen extends StatelessWidget {
 /// My prescriptions: received (patient) or written (doctor).  GET /api/prescriptions/my
 class PrescriptionListScreen extends StatelessWidget {
   final bool showBack;
+  final bool showAppBar; // false inside the Profile menu, which already shows the title
 
-  const PrescriptionListScreen({super.key, this.showBack = true});
+  const PrescriptionListScreen({super.key, this.showBack = true, this.showAppBar = true});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: colors.background,
-      appBar: AppBar(title: const Text('Prescriptions'), automaticallyImplyLeading: showBack),
+      appBar: showAppBar ? AppBar(title: const Text('Prescriptions'), automaticallyImplyLeading: showBack) : null,
       body: AsyncView<List>(
         load: () async => await ApiService.get('prescriptions/my') as List,
         builder: (context, list) {

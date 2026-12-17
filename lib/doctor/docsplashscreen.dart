@@ -51,25 +51,8 @@ class _docsplashscreenState extends State<docsplashscreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                height: 95,
-                width: 95,
-                decoration: BoxDecoration(
-                  color: colors.lightBlue100,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.lightBlue300,
-                    width: 2,
-                  ),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.local_hospital,
-                    size: 48,
-                    color: colors.lightBlue700,
-                  ),
-                ),
-              ),
+              // The official HerHealth logo (the same picture as the app icon)
+              Image.asset('assets/images/logo.png', height: 120, width: 120),
 
               const SizedBox(height: 28),
               Text(

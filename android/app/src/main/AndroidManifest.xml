@@ -9,7 +9,7 @@
     <!-- usesCleartextTraffic: the local backend is plain http:// (use https:// when deployed) -->
     <application
         android:usesCleartextTraffic="true"
-        android:label="herhealth"
+        android:label="HerHealth"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

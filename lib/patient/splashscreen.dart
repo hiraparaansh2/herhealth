@@ -53,25 +53,8 @@ class _splashscreenState extends State<splashscreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                height: 95,
-                width: 95,
-                decoration: BoxDecoration(
-                  color: colors.pink100,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.pink300,
-                    width: 2,
-                  ),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.local_hospital,
-                    size: 48,
-                    color: colors.pink700,
-                  ),
-                ),
-              ),
+              // The official HerHealth logo (the same picture as the app icon)
+              Image.asset('assets/images/logo.png', height: 120, width: 120),
               const SizedBox(height: 28),
               const Text(
                 "HerHealth",

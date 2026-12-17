@@ -24,7 +24,13 @@ class homepagestate extends State<homepage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Back on Doctor / Appointment / Profile returns to Home; back on Home leaves the app.
+    return PopScope(
+      canPop: selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) setState(() => selectedIndex = 0);
+      },
+      child: Scaffold(
       body: pages[selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: selectedIndex,
@@ -54,6 +60,7 @@ class homepagestate extends State<homepage> {
             label: "Profile",
           ),
         ],
+      ),
       ),
     );
   }

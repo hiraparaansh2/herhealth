@@ -6,6 +6,7 @@ import 'package:herhealth/patient/homepage.dart';
 import 'package:herhealth/colors.dart';
 import 'package:herhealth/patient/loginscreen.dart';
 import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/utils/validators.dart';
 
 class registrationscreen extends StatefulWidget {
   const registrationscreen({super.key});
@@ -72,7 +73,7 @@ class registrationscreenstate extends State<registrationscreen> {
       await userCredential.user?.updateDisplayName(fullName);
 
       // Step 2: create the patient (role USER) in MySQL through the backend
-      await Session.loginToBackend(expectedRole: 'USER', name: fullName, phone: phone);
+      await Session.loginToBackend(expectedRole: 'USER', name: fullName, phone: phone, newAccount: true);
 
       setState(() {
         isLoading = false;
@@ -256,20 +257,14 @@ class registrationscreenstate extends State<registrationscreen> {
                   TextFormField(
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
+                    maxLength: 14, // "+91 " and 10 digits
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     decoration: buildInputDecoration(
-                      hintText: "Phone Number",
+                      hintText: "Mobile Number (10 digits)",
                       prefixIcon: Icons.phone_outlined,
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return "Please enter your phone number";
-                      }
-                      final phoneRegex = RegExp(r'^\+?[0-9]{10,14}$');
-                      if (!phoneRegex.hasMatch(val.trim())) {
-                        return "Enter a valid 10-14 digit phone number";
-                      }
-                      return null;
-                    },
+                    ).copyWith(counterText: ''),
+                    // Indian mobile number: 10 digits starting with 6, 7, 8 or 9
+                    validator: validateIndianPhone,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(

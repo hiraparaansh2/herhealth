@@ -118,7 +118,7 @@ class _dochomeState extends State<dochome> {
                   _tile('Feedback', Icons.reviews_outlined, const docfeedback()),
                   _tile('Health Tips', Icons.health_and_safety, const healthtips()),
                   _tile('Community Stories', Icons.forum_outlined, const CommunityStoriesScreen()),
-                  _tile('App Assistant', Icons.smart_toy_outlined, const AssistantScreen()),
+                  _tile('Health Assistant', Icons.smart_toy_outlined, const AssistantScreen()),
                 ],
               ),
               const SizedBox(height: 20),

@@ -53,6 +53,8 @@ dependencies:
   url_launcher: ^6.3.3
   geolocator: ^14.2.0
   firebase_messaging: ^16.7.1
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +66,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  image: ^4.13.1
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -80,6 +83,7 @@ flutter:
   assets:
     - assets/images/doctor
     - assets/images/payment.jpg
+    - assets/images/logo.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
@@ -106,3 +110,19 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Launcher icon (the picture on the phone's home screen), made from the official logo.
+# After changing the logo run:   dart run tool/make_icons.dart
+#                         then:  dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/app_icon.png"                         # Android 7 and older
+  adaptive_icon_background: "assets/icon/app_icon_background.png" # Android 8+: back layer
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png" # Android 8+: front layer
+  adaptive_icon_foreground_inset: 0   # the front layer already has its own margin
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    background_color: "#3B1F5C"
+    theme_color: "#3B1F5C"

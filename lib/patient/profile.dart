@@ -6,10 +6,10 @@ import 'package:herhealth/patient/contactus.dart';
 import 'package:herhealth/patient/faq.dart';
 import 'package:herhealth/patient/home.dart';
 import 'package:herhealth/patient/logout.dart';
-import 'package:herhealth/patient/myappointments.dart';
+import 'package:herhealth/shared/appointment_list.dart';
 import 'package:herhealth/patient/patientprofiledetails.dart';
 import 'package:herhealth/patient/paymenthistory.dart';
-import 'package:herhealth/patient/prescriptions.dart';
+import 'package:herhealth/shared/prescription_view.dart';
 import 'package:herhealth/patient/raisecomplain.dart';
 import 'package:herhealth/services/session.dart';
 
@@ -45,13 +45,13 @@ class _profileState extends State<profile> {
          return const profiledetails();
 
       case 2:
-        return const myappointments();
+        return const AppointmentListScreen(title: 'My Appointments', showAppBar: false);
 
       case 3:
         return const paymenthistory();
 
       case 4:
-        return const prescriptions();
+        return const PrescriptionListScreen(showAppBar: false);
 
       case 5:
         return const chatwithdoctor();
@@ -79,7 +79,7 @@ class _profileState extends State<profile> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(menus[selectedMenu - 1]['title'],style: TextStyle(color: Colors.pinkAccent,fontWeight: FontWeight.bold),),),
+      appBar: AppBar(title: Text(menus.firstWhere((menu) => menu['index'] == selectedMenu)['title'],style: TextStyle(color: Colors.pinkAccent,fontWeight: FontWeight.bold),),),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,

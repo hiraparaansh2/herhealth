@@ -1,11 +1,11 @@
 {
-    "name": "herhealth",
-    "short_name": "herhealth",
+    "name": "HerHealth",
+    "short_name": "HerHealth",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#3B1F5C",
+    "theme_color": "#3B1F5C",
+    "description": "HerHealth - women's health consultations with verified doctors.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

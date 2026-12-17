@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:herhealth/doctor/docaboutus.dart';
-import 'package:herhealth/doctor/docappointmenthistory.dart';
+import 'package:herhealth/shared/appointment_list.dart';
 import 'package:herhealth/doctor/doccontactus.dart';
 import 'package:herhealth/doctor/docfaq.dart';
 import 'package:herhealth/doctor/doclogout.dart';
@@ -26,7 +26,7 @@ class _docprofileState extends State<docprofile> {
     {'title': 'Profile', 'icon': Icons.person, 'index': 1},
     {'title': 'Appointment History', 'icon': Icons.calendar_month, 'index': 2},
     {'title': 'Payment History', 'icon': Icons.payment_outlined, 'index': 3},
-    {'title': 'Reschedule Requests', 'icon': Icons.calendar_month, 'index': 4,},
+    {'title': 'Reschedule Requests', 'icon': Icons.event_repeat, 'index': 4,},
     {'title': 'Complaints', 'icon': Icons.feedback, 'index': 5},
     {'title': 'About Us', 'icon': Icons.info, 'index': 6},
     {'title': 'Contact Us', 'icon': Icons.contact_mail, 'index': 7},
@@ -40,7 +40,7 @@ class _docprofileState extends State<docprofile> {
         return const docprofiledetails();
 
       case 2:
-        return const docappointmenthistory();
+        return const AppointmentListScreen(title: 'Appointment History', showAppBar: false);
 
       case 3:
         return const docpaymenthistory();
@@ -71,7 +71,7 @@ class _docprofileState extends State<docprofile> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(menus[selectedMenu - 1]['title'],style: TextStyle(fontSize: 20,color: Colors.lightBlue,fontWeight: FontWeight.bold),)),
+      appBar: AppBar(title: Text(menus.firstWhere((menu) => menu['index'] == selectedMenu)['title'],style: TextStyle(fontSize: 20,color: Colors.lightBlue,fontWeight: FontWeight.bold),)),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,

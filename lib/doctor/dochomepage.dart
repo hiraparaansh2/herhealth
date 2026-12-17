@@ -26,7 +26,13 @@ class dochomepagestate extends State<dochomepage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Back on Appointment / Patient / Profile returns to Home; back on Home leaves the app.
+    return PopScope(
+      canPop: selectedindex == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) setState(() => selectedindex = 0);
+      },
+      child: Scaffold(
       body: IndexedStack(
         index: selectedindex,
         children: pages,
@@ -59,6 +65,7 @@ class dochomepagestate extends State<dochomepage> {
             label: 'Profile',
           ),
         ],
+      ),
       ),
     );
   }

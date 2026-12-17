@@ -101,12 +101,14 @@ String chatLabel(dynamic state) {
 class AppointmentListScreen extends StatefulWidget {
   final String title;
   final bool showBack;
+  final bool showAppBar; // false inside the Profile menu, which already shows the title
   final String? onlyStatus;
 
   const AppointmentListScreen({
     super.key,
     this.title = 'Appointments',
     this.showBack = true,
+    this.showAppBar = true,
     this.onlyStatus,
   });
 
@@ -163,26 +165,28 @@ class _AppointmentListScreenState extends State<AppointmentListScreen> {
       );
     }
 
+    const TabBar tabBar = TabBar(
+      labelColor: colors.pink700,
+      indicatorColor: colors.pink700,
+      tabs: [Tab(text: 'Upcoming'), Tab(text: 'Past')],
+    );
+    final Widget tabs = _tabViews;
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         backgroundColor: colors.background,
-        appBar: AppBar(
-          title: Text(widget.title),
-          automaticallyImplyLeading: widget.showBack,
-          bottom: const TabBar(
-            labelColor: colors.pink700,
-            indicatorColor: colors.pink700,
-            tabs: [Tab(text: 'Upcoming'), Tab(text: 'Past')],
-          ),
-        ),
-        body: TabBarView(
+        appBar: widget.showAppBar
+            ? AppBar(title: Text(widget.title), automaticallyImplyLeading: widget.showBack, bottom: tabBar)
+            : null,
+        body: widget.showAppBar ? tabs : Column(children: [tabBar, Expanded(child: tabs)]),
+      ),
+    );
+  }
+
+  Widget get _tabViews => TabBarView(
           children: [
             _list(_upcoming, 'UPCOMING', 'No upcoming appointments.'),
             _list(_past, 'PAST', 'No past appointments.'),
           ],
-        ),
-      ),
-    );
-  }
+        );
 }

@@ -32,10 +32,6 @@ class doclogout extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: colors.white,
-      appBar: AppBar(
-        backgroundColor: colors.white,
-        automaticallyImplyLeading: false,
-      ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(25),

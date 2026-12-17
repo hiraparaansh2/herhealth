@@ -7,6 +7,7 @@ import 'package:herhealth/patient/homepage.dart';
 import 'package:herhealth/patient/registrationscreen.dart';
 import 'package:herhealth/services/session.dart';
 import 'package:herhealth/services/api_service.dart';
+import 'package:herhealth/services/social_login.dart';
 
 class loginscreen extends StatefulWidget {
   final String? initialEmail;
@@ -141,6 +142,27 @@ class loginscreenState extends State<loginscreen> {
           isLoading = false;
         });
       }
+    }
+  }
+
+  /// Google / Facebook login. Step 1 is done by [signIn] (SocialLogin.google or
+  /// SocialLogin.facebook); step 2 is the same backend check as the email login.
+  Future<void> socialLogin(Future<String?> Function() signIn) async {
+    FocusScope.of(context).unfocus();
+    setState(() => isLoading = true);
+    try {
+      final String? name = await signIn();
+      await Session.loginToBackend(expectedRole: 'USER', name: name);
+      if (!mounted) return;
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const homepage()));
+    } on SocialLoginCancelled {
+      // the user closed the Google / Facebook window: nothing to show
+    } on ApiException catch (e) {
+      if (mounted) showMessage(e.message);
+    } catch (e) {
+      if (mounted) showMessage('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
@@ -410,9 +432,7 @@ class loginscreenState extends State<loginscreen> {
                       width: double.infinity,
                       height: 50,
                       child: OutlinedButton(
-                        onPressed: () {
-                           showMessage("Google Sign-In requires native Firebase setup.");
-                        },
+                        onPressed: isLoading ? null : () => socialLogin(SocialLogin.google),
                         style: OutlinedButton.styleFrom(
                           backgroundColor: Colors.white,
                           side: BorderSide(color: Colors.grey.shade300),
@@ -421,7 +441,7 @@ class loginscreenState extends State<loginscreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Image.asset('assets/images/google_icon.png', height: 24, width: 24, errorBuilder: (context, error, stackTrace) => const Icon(Icons.g_mobiledata, color: Colors.red, size: 30)),
+                            const Icon(Icons.g_mobiledata, color: Colors.red, size: 30),
                             const SizedBox(width: 12),
                             const Text(
                               "Login with Google",
@@ -437,9 +457,7 @@ class loginscreenState extends State<loginscreen> {
                       width: double.infinity,
                       height: 50,
                       child: OutlinedButton(
-                        onPressed: () {
-                           showMessage("Facebook Sign-In requires native Facebook App setup.");
-                        },
+                        onPressed: isLoading ? null : () => socialLogin(SocialLogin.facebook),
                         style: OutlinedButton.styleFrom(
                           backgroundColor: const Color(0xFF1877F2), // Facebook Official Blue
                           side: const BorderSide(color: Color(0xFF1877F2)),

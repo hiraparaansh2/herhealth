@@ -27,10 +27,16 @@ class Session {
   /// doctor screens. Throws an [ApiException] with a clear message when the account
   /// belongs to the other role, is an admin, or is blocked. In that case the user is
   /// signed out again.
+  ///
+  /// [phone] is the number typed on the registration screen; the backend saves it.
+  /// [newAccount] = true right after registration: when the backend refuses the new
+  /// account (for example the phone number is already used), the Firebase login that
+  /// was just created is removed again, so the user can correct the form and retry.
   static Future<void> loginToBackend({
     required String expectedRole,
     String? name,
     String? phone,
+    bool newAccount = false,
   }) async {
     final token = await ApiService.idToken();
     if (token == null) throw ApiException('Please log in again.');
@@ -40,9 +46,15 @@ class Session {
         'idToken': token,
         'role': expectedRole, // used only the first time, to create the account
         if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
       });
       user = Map<String, dynamic>.from(data['user']);
     } catch (_) {
+      if (newAccount) {
+        try {
+          await FirebaseAuth.instance.currentUser?.delete();
+        } catch (_) {}
+      }
       await logout();
       rethrow;
     }

@@ -29,7 +29,8 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   final TextEditingController _reason = TextEditingController();
 
   DateTime _date = DateTime.now();
-  List _slots = [];
+  List _slots = []; // the free slots of the chosen day
+  int _slotsOfDay = 0; // all slots of that day, free or not
   String? _time;
   bool _loadingSlots = false;
   String? _slotError;
@@ -64,8 +65,14 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
     });
     try {
       final day = DateFormat('yyyy-MM-dd').format(_date);
-      _slots = await ApiService.get('doctors/$_id/available-slots?date=$day');
+      // The backend sends every slot of the day (9:00 AM - 11:55 PM, inside the doctor's
+      // hours) with "available": false for a booked or past one. Only the free ones are
+      // shown. The backend checks again when the appointment is booked.
+      final List all = await ApiService.get('doctors/$_id/available-slots?date=$day');
+      _slotsOfDay = all.length;
+      _slots = all.where((slot) => slot['available'] == true).toList();
     } on ApiException catch (e) {
+      _slotsOfDay = 0;
       _slots = [];
       _slotError = e.message;
     }
@@ -199,7 +206,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
               const Text('Weekly availability', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               if (availability.isEmpty)
-                const Text('This doctor has not added a schedule yet.', style: TextStyle(color: colors.secondaryText)),
+                const Text('Every day, 9:00 AM - 11:55 PM', style: TextStyle(color: colors.secondaryText)),
               for (final row in availability)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
@@ -265,7 +272,11 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
               if (_loadingSlots) const Padding(padding: EdgeInsets.all(12), child: LoadingView()),
               if (!_loadingSlots && _slotError != null) Text(_slotError!, style: const TextStyle(color: colors.error)),
               if (!_loadingSlots && _slotError == null && _slots.isEmpty)
-                const Text('The doctor is not available on this day.', style: TextStyle(color: colors.secondaryText)),
+                Text(
+                    _slotsOfDay == 0
+                        ? 'The doctor is not available on this day.'
+                        : 'No free slot is left on this day. Please choose another day.',
+                    style: const TextStyle(color: colors.secondaryText)),
               if (!_loadingSlots)
                 Wrap(
                   spacing: 8,
@@ -276,10 +287,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                         label: Text(formatTime(slot['startTime'])),
                         selected: _time == slot['startTime'],
                         selectedColor: colors.pink200,
-                        // A booked or past slot is shown greyed out and cannot be tapped
-                        onSelected: slot['available'] == true
-                            ? (_) => setState(() => _time = slot['startTime'])
-                            : null,
+                        onSelected: (_) => setState(() => _time = slot['startTime']),
                       ),
                   ],
                 ),
